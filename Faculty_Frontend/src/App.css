@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@keyframes move {
+  0% { transform: translate(-0%, -50%); }
+  50% { transform: translate(100%, 20%); }
+  100% { transform: translate(-10%, 40%); }
+}
+
+.animate-move {
+  animation: move 12s infinite alternate ease-in-out;
+}
+@keyframes marquee {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.animate-marquee {
+  animation: marquee 12s linear infinite;
+}
+.moving-overlay {
+  background: linear-gradient(
+    120deg,
+    rgba(85,118,181,0.6),
+    /* rgba(147, 220, 220, 0.6), */
+    rgba(2, 44, 122, 0.6),
+    rgba(85,118,181,0.6),
+    rgba(19, 79, 191, 0.6)
+              
+  );
+
+  background-size: 300% 300%;
+  animation: gradientMove 8s ease infinite;
+}
+
+@keyframes gradientMove {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}

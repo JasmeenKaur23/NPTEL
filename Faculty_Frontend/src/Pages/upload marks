@@ -1,0 +1,429 @@
+import React, { useEffect, useState } from "react";
+import { fetchDataFromApi, postData } from "../../utils/api";
+
+const UploadMarks = () => {
+
+  const [classes, setClasses] = useState([]);
+  const [classId, setClassId] = useState("");
+
+  const [students, setStudents] = useState([]);
+
+  const [loading, setLoading] = useState(false);
+
+  // =========================
+  // FETCH CLASSES
+  // =========================
+
+  const fetchClasses = async () => {
+
+    try {
+
+      const res = await fetchDataFromApi("/api/faculty/view-classes");
+
+      if (res?.success) {
+        setClasses(res.data || []);
+      }
+
+    } catch (err) {
+
+      console.error("Class fetch error", err);
+
+    }
+
+  };
+
+  // =========================
+  // LOAD STUDENTS BY CLASS
+  // =========================
+
+  const loadStudents = async (selectedClassId = "") => {
+
+    if (!selectedClassId) {
+      setStudents([]);
+      return;
+    }
+
+    try {
+
+      setLoading(true);
+
+      const res = await fetchDataFromApi(
+        `/api/faculty/view-students?classId=${selectedClassId}`
+      );
+
+      if (res?.success) {
+        setStudents(res.data || []);
+      } else {
+        setStudents([]);
+      }
+
+    } catch (err) {
+
+      console.error("Student load error", err);
+
+    } finally {
+
+      setLoading(false);
+
+    }
+
+  };
+
+  useEffect(() => {
+    fetchClasses();
+  }, []);
+
+  // =========================
+  // HANDLE CLASS CHANGE
+  // =========================
+
+  const handleClassChange = (e) => {
+
+    const value = e.target.value;
+
+    setClassId(value);
+
+    loadStudents(value);
+
+  };
+
+  // =========================
+  // UPDATE MARKS
+  // =========================
+
+  const handleChange = (index, field, value) => {
+
+    setStudents((prev) => {
+
+      const copy = [...prev];
+
+      copy[index][field] = value === "" ? null : Number(value);
+
+      return copy;
+    });
+  };
+
+  // =========================
+  // UPDATE CHECKBOX STATUS
+  // =========================
+
+  const handleStatusChange = (index, field, value) => {
+
+    setStudents((prev) => {
+
+      const copy = [...prev];
+
+      copy[index][field] = value;
+
+      if (field === "isEnrolled" && value === false) {
+        copy[index].isRegistered = false;
+      }
+
+      if (field === "nptelExternalAbsent" && value === true) {
+        copy[index].nptelExternal = 0;
+      }
+
+      if (field === "collegeExternalAbsent" && value === true) {
+        copy[index].collegeExternal = 0;
+      }
+
+      return copy;
+    });
+  };
+
+  // =========================
+  // UPLOAD MARKS
+  // =========================
+
+  const uploadMarks = async (rollNo, student) => {
+
+    const body = {
+
+      isEnrolled: student.isEnrolled,
+      isRegistered: student.isRegistered,
+
+      nptelInternal: student.nptelInternal ?? 0,
+      nptelExternal: student.nptelExternal ?? 0,
+
+      nptelExternalAbsent: !!student.nptelExternalAbsent,
+
+      collegeExternalManual: student.collegeExternal ?? 0,
+      collegeExternalAbsent: !!student.collegeExternalAbsent
+    };
+
+    try {
+
+      const res = await postData(
+        `/api/faculty/uploadStudentsMarks/${rollNo}`,
+        body
+      );
+
+      if (res?.success) {
+
+        alert("Marks saved successfully");
+
+        loadStudents(classId);
+
+      } else {
+
+        alert(res?.message || "Save failed");
+
+      }
+
+    } catch (err) {
+
+      console.error(err);
+
+      alert("Network error");
+
+    }
+  };
+
+  // =========================
+  // LOCK RULE
+  // =========================
+
+  const getRowRules = (student) => {
+
+    const isCertified = !!student.isCertified;
+
+    return {
+
+      disableEverything: isCertified,
+
+      statusText: isCertified
+        ? "Certificate issued → locked"
+        : "Editable"
+
+    };
+  };
+
+  return (
+
+    <div className="p-6 max-w-full mx-auto">
+
+      <h1 className="text-2xl font-bold mb-6">
+        Upload NPTEL / College Marks
+      </h1>
+
+      {/* CLASS SELECT */}
+
+      <div className="mb-6">
+
+        <select
+          value={classId}
+          onChange={handleClassChange}
+          className="border p-2 rounded"
+        >
+
+          <option value="">Select Class</option>
+
+          {classes.map((c) => (
+
+            <option key={c._id} value={c._id}>
+              {c.subject} - Sem {c.semester} - Sec {c.section}
+            </option>
+
+          ))}
+
+        </select>
+
+      </div>
+
+      {/* TABLE */}
+
+      {loading ? (
+
+        <div className="text-center">Loading students...</div>
+
+      ) : (
+
+        <div className="overflow-x-auto border rounded">
+
+          <table className="min-w-full divide-y divide-gray-200 text-sm">
+
+            <thead className="bg-gray-100">
+
+              <tr>
+
+                <th className="px-4 py-3 text-left">Roll No1111</th>
+                <th className="px-4 py-3 text-left">Name</th>
+                <th className="px-4 py-3 text-center">Enrolled</th>
+                <th className="px-4 py-3 text-center">Registered</th>
+                <th className="px-4 py-3 text-center">NPTEL Internal</th>
+                <th className="px-4 py-3 text-center">NPTEL External</th>
+                <th className="px-4 py-3 text-center">College External</th>
+                <th className="px-4 py-3 text-center">Status</th>
+                <th className="px-4 py-3 text-center">Action</th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              {students.length === 0 ? (
+
+                <tr>
+                  <td colSpan="9" className="text-center py-10">
+                    No students found
+                  </td>
+                </tr>
+
+              ) : (
+
+                students.map((s, idx) => {
+
+                  const r = getRowRules(s);
+
+                  return (
+
+                    <tr key={s.rollNo} className="border-b">
+
+                      <td className="px-4 py-3">{s.rollNo}</td>
+
+                      <td className="px-4 py-3">{s.name}</td>
+
+                      {/* Enrolled */}
+
+                      <td className="text-center">
+
+                        <input
+                          type="checkbox"
+                          disabled={r.disableEverything}
+                          checked={!!s.isEnrolled}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              idx,
+                              "isEnrolled",
+                              e.target.checked
+                            )
+                          }
+                        />
+
+                      </td>
+
+                      {/* Registered */}
+
+                      <td className="text-center">
+
+                        <input
+                          type="checkbox"
+                          disabled={!s.isEnrolled || r.disableEverything}
+                          checked={!!s.isRegistered}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              idx,
+                              "isRegistered",
+                              e.target.checked
+                            )
+                          }
+                        />
+
+                      </td>
+
+                      {/* NPTEL INTERNAL */}
+
+                      <td className="text-center">
+
+                        <input
+                          type="number"
+                          min="0"
+                          max="25"
+                          disabled={r.disableEverything}
+                          value={s.nptelInternal ?? ""}
+                          onChange={(e) =>
+                            handleChange(
+                              idx,
+                              "nptelInternal",
+                              e.target.value
+                            )
+                          }
+                          className="w-20 border text-center rounded"
+                        />
+
+                      </td>
+
+                      {/* NPTEL EXTERNAL */}
+
+                      <td className="text-center">
+
+                        <input
+                          type="number"
+                          min="0"
+                          max="75"
+                          disabled={r.disableEverything}
+                          value={s.nptelExternal ?? ""}
+                          onChange={(e) =>
+                            handleChange(
+                              idx,
+                              "nptelExternal",
+                              e.target.value
+                            )
+                          }
+                          className="w-20 border text-center rounded"
+                        />
+
+                      </td>
+
+                      {/* COLLEGE EXTERNAL */}
+
+                      <td className="text-center">
+
+                        <input
+                          type="number"
+                          min="0"
+                          max="60"
+                          disabled={r.disableEverything}
+                          value={s.collegeExternal ?? ""}
+                          onChange={(e) =>
+                            handleChange(
+                              idx,
+                              "collegeExternal",
+                              e.target.value
+                            )
+                          }
+                          className="w-20 border text-center rounded"
+                        />
+
+                      </td>
+
+                      <td className="text-center text-xs">
+                        {r.statusText}
+                      </td>
+
+                      <td className="text-center">
+
+                        <button
+                          disabled={r.disableEverything}
+                          onClick={() =>
+                            uploadMarks(s.rollNo, s)
+                          }
+                          className="bg-blue-600 text-white px-3 py-1 rounded"
+                        >
+                          Upload
+                        </button>
+
+                      </td>
+
+                    </tr>
+
+                  );
+
+                })
+
+              )}
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      )}
+
+    </div>
+  );
+};
+
+export default UploadMarks;
