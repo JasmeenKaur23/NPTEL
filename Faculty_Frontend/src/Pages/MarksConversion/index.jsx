@@ -783,9 +783,7 @@ const MarksConversion = ({ classId: propClassId, session: propSession }) => {
                 <th className="p-2">College I</th>
                 <th className="p-2">College E</th>
                 <th className="p-2">Total</th>
-                <th className="p-2">Case</th>
-                <th className="p-2">Calculation</th>
-                <th className="p-2">Certified</th>
+            
                 <th className="p-2">Result</th>
               </tr>
             </thead>
@@ -809,9 +807,7 @@ const MarksConversion = ({ classId: propClassId, session: propSession }) => {
                     <td>{s.collegeInternal?.toFixed(2) ?? "-"}</td>
                     <td>{s.collegeExternal ?? "-"}</td>
                     <td>{s.isLocked ? s.total?.toFixed(2) : "Not Locked"}</td>
-                    <td>{detectCase(s)}</td>
-                    <td>{showCalculation(s)}</td>
-                    <td>{s.isCertified ? "✔" : "✖"}</td>
+                  
                     <td>{s.resultStatus}</td>
                   </tr>
                 ))

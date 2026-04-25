@@ -94,8 +94,7 @@
 //           />
 //         ),
 //       },
-      
-   
+
 //       {
 //         label: "LOcked Results",
 //         value: dashboardData.reports,
@@ -108,7 +107,7 @@
 //           />
 //         ),
 //       },
-    
+
 //     ];
 
 //     // Append SUPER_HOD-only card
@@ -140,7 +139,6 @@
 //         ),
 //       });
 //     }
-  
 
 //     return baseStats;
 //   }, [userData, dashboardData]);
@@ -217,30 +215,31 @@
 import React, { useEffect, useState, useContext, useMemo } from "react";
 import { MyContext } from "../../App.jsx";
 import CircularProgress from "@mui/material/CircularProgress";
-import { 
-  Layers, 
-  Trophy, 
-  LayoutGrid, 
-  Clock, 
+import {
+  Layers,
+  Trophy,
+  LayoutGrid,
+  Clock,
   Settings,
   ChevronRight,
   Users,
   BookOpen,
   UserPlus,
   ShieldCheck,
-  ArrowLeft
+  ArrowLeft,
 } from "lucide-react";
 
 // Import your sub-sections (ensure paths are correct)
-import ManageFacultyAssignments from "../ManageFacultyAssignment"; 
+import ManageFacultyAssignments from "../ManageFacultyAssignment";
 import ManageSubjects from "../ManageSubject";
 import CreateHod from "../SuperAdmin/createHod.jsx";
 import ManageHodWrapper from "../SuperAdmin/ManageHodWrapper.jsx";
 import LockedResults from "../ViewLockedResult/index.jsx";
-
+import FirstLoginChangePassword from "../auth/index.jsx";
+import SuperHodProfile from "../auth/superhodprofile.jsx";
 const Dashboard = () => {
   const { userData } = useContext(MyContext);
-  const [activeTab, setActiveTab] = useState("overview"); 
+  const [activeTab, setActiveTab] = useState("overview");
   const [isLoading, setIsLoading] = useState(true);
   const [time, setTime] = useState(new Date());
 
@@ -266,52 +265,60 @@ const Dashboard = () => {
   };
 
   // Logic for conditional stats based on user role
- const menuItems = useMemo(() => {
-  if (!userData) return [];
-  
-  const baseItems = [
-    {
-      id: "assignments",
-      label: "Faculty Assignments",
-      desc: "Manage which teachers handle specific sections and sessions.",
-      icon: <Users size={28} />,
-      color: "text-blue-400",
-      bgColor: "bg-blue-500/10",
-    },
-    {
-      id: "subjects",
-      label: "Curriculum/Subjects",
-      desc: "Create, update, or delete subjects for various semesters.",
-      icon: <BookOpen size={28} />,
-      color: "text-indigo-400",
-      bgColor: "bg-indigo-500/10",
-    },
-    // ADD THIS NEW ITEM HERE
-    {
-      id: "locked_results",
-      label: "Locked Results",
-      desc: "View and manage finalized academic results and reports.",
-      icon: <ShieldCheck size={28} />, 
-      color: "text-red-400",
-      bgColor: "bg-red-500/10",
-    },
-  ];
+  const menuItems = useMemo(() => {
+    if (!userData) return [];
 
-  if (userData.designation === "SUPER_HOD") {
-    baseItems.push({
-      id: "manage_hod",
-      label: "HOD Administration",
-      desc: "Supervise Head of Departments and manage permissions.",
-      icon: <ShieldCheck size={28} />,
-      color: "text-emerald-400",
-      bgColor: "bg-emerald-500/10",
-    });
-  }
+    const baseItems = [
+      {
+        id: "assignments",
+        label: "Faculty Assignments",
+        desc: "Manage which teachers handle specific sections and sessions.",
+        icon: <Users size={28} />,
+        color: "text-blue-400",
+        bgColor: "bg-blue-500/10",
+      },
+      {
+        id: "subjects",
+        label: "Curriculum/Subjects",
+        desc: "Create, update, or delete subjects for various semesters.",
+        icon: <BookOpen size={28} />,
+        color: "text-indigo-400",
+        bgColor: "bg-indigo-500/10",
+      },
+      // ADD THIS NEW ITEM HERE
+      {
+        id: "locked_results",
+        label: "Locked Results",
+        desc: "View and manage finalized academic results and reports.",
+        icon: <ShieldCheck size={28} />,
+        color: "text-red-400",
+        bgColor: "bg-red-500/10",
+      },
+      {
+        id: "profile",
+        label: "My Profile",
+        desc: "Update your account details and password.",
+        icon: <Users size={28} />,
+        color: "text-yellow-400",
+        bgColor: "bg-yellow-500/10",
+      },
+    ];
 
-  return baseItems;
-}, [userData]);
+    if (userData.designation === "SUPER_HOD") {
+      baseItems.push({
+        id: "manage_hod",
+        label: "HOD Administration",
+        desc: "Supervise Head of Departments and manage permissions.",
+        icon: <ShieldCheck size={28} />,
+        color: "text-emerald-400",
+        bgColor: "bg-emerald-500/10",
+      });
+    }
 
-  if (isLoading || !userData) {
+    return baseItems;
+  }, [userData]);
+
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-[#0f1115] flex items-center justify-center">
         <CircularProgress className="text-blue-500" />
@@ -319,6 +326,14 @@ const Dashboard = () => {
     );
   }
 
+  if (!userData) return null;
+
+  // 🔥 FIRST LOGIN CHECK HERE
+  if (userData?.isFirstLogin) {
+    return (
+      <FirstLoginChangePassword onSuccess={() => window.location.reload()} />
+    );
+  }
   return (
     <div className="min-h-screen bg-[#0f1115] text-slate-200 font-sans p-4 md:p-8">
       {/* Background Ambient Glows */}
@@ -326,23 +341,30 @@ const Dashboard = () => {
       <div className="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/5 blur-[120px] rounded-full pointer-events-none" />
 
       <div className="max-w-6xl mx-auto relative z-10">
-        
         {/* TOP NAVIGATION BAR */}
         <nav className="flex justify-between items-center mb-12">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveTab("overview")}>
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={() => setActiveTab("overview")}
+          >
             <div className="h-10 w-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
               <LayoutGrid size={20} className="text-white" />
             </div>
-            <span className="font-bold text-xl tracking-tight text-white uppercase">Edu<span className="text-blue-500">Core</span></span>
+            <span className="font-bold text-xl tracking-tight text-white uppercase">
+              Edu<span className="text-blue-500">Core</span>
+            </span>
           </div>
-          
+
           <div className="flex items-center gap-4 text-sm font-medium text-slate-400">
             <div className="hidden md:flex items-center gap-2 bg-slate-800/40 px-4 py-2 rounded-full border border-slate-700/50">
               <Clock size={14} className="text-blue-400" />
-              {time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {time.toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
             </div>
             {activeTab !== "overview" && (
-              <button 
+              <button
                 onClick={() => setActiveTab("overview")}
                 className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-full transition-all"
               >
@@ -350,9 +372,9 @@ const Dashboard = () => {
               </button>
             )}
             <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 p-[2px]">
-                <div className="h-full w-full rounded-full bg-[#0f1115] flex items-center justify-center text-xs font-bold text-white">
-                    {userData?.name?.charAt(0) || "U"}
-                </div>
+              <div className="h-full w-full rounded-full bg-[#0f1115] flex items-center justify-center text-xs font-bold text-white">
+                {userData?.name?.charAt(0) || "U"}
+              </div>
             </div>
           </div>
         </nav>
@@ -361,18 +383,24 @@ const Dashboard = () => {
         {activeTab === "overview" ? (
           <>
             <header className="mb-10 animate-in fade-in slide-in-from-top-4 duration-700">
-              <h2 className="text-slate-500 font-medium tracking-wide uppercase text-xs mb-2">Academic Portal</h2>
+              <h2 className="text-slate-500 font-medium tracking-wide uppercase text-xs mb-2">
+                Academic Portal
+              </h2>
               <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
-                Good {getGreeting()}, <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400">{userData?.name?.split(' ')[0]}</span>
+                Good {getGreeting()},{" "}
+                <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400">
+                  {userData?.name?.split(" ")[0]}
+                </span>
               </h1>
               <p className="text-slate-400 max-w-xl leading-relaxed">
-                Welcome to your centralized management hub. Control subjects, faculty assignments, and department performance from one screen.
+                Welcome to your centralized management hub. Control subjects,
+                faculty assignments, and department performance from one screen.
               </p>
             </header>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* BIG BENTO CARD: Faculty Assignments */}
-              <button 
+              <button
                 onClick={() => setActiveTab("assignments")}
                 className="md:col-span-2 group relative overflow-hidden bg-slate-900/40 border border-slate-800 rounded-[2rem] p-8 text-left transition-all hover:bg-slate-800/60 hover:border-blue-500/50 hover:shadow-2xl hover:shadow-blue-500/10"
               >
@@ -380,13 +408,21 @@ const Dashboard = () => {
                   <div className="mb-6 h-14 w-14 bg-blue-500/10 rounded-2xl flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform duration-500">
                     <Users size={30} />
                   </div>
-                  <h3 className="text-2xl font-bold text-white mb-2">Faculty Assignments</h3>
-                  <p className="text-slate-400 mb-8 max-w-sm">Assign subjects to professors, manage session splits, and track section loads.</p>
+                  <h3 className="text-2xl font-bold text-white mb-2">
+                    Faculty Assignments
+                  </h3>
+                  <p className="text-slate-400 mb-8 max-w-sm">
+                    Assign subjects to professors, manage session splits, and
+                    track section loads.
+                  </p>
                   <span className="inline-flex items-center gap-2 text-blue-400 font-semibold group-hover:gap-4 transition-all">
                     Open Management <ChevronRight size={18} />
                   </span>
                 </div>
-                <Users size={180} className="absolute top-0 right-0 p-8 text-slate-800 group-hover:text-blue-500/10 transition-colors" />
+                <Users
+                  size={180}
+                  className="absolute top-0 right-0 p-8 text-slate-800 group-hover:text-blue-500/10 transition-colors"
+                />
               </button>
 
               {/* STATS BENTO: Quick View */}
@@ -396,59 +432,79 @@ const Dashboard = () => {
                 </h4>
                 <div className="space-y-6">
                   <div className="flex justify-between items-end border-b border-slate-800 pb-4">
-                    <span className="text-slate-400 text-sm">Active Faculties</span>
-                    <span className="text-2xl font-bold text-white">{dashboardData.totalFaculties}</span>
+                    <span className="text-slate-400 text-sm">
+                      Active Faculties
+                    </span>
+                    <span className="text-2xl font-bold text-white">
+                      {dashboardData.totalFaculties}
+                    </span>
                   </div>
                   <div className="flex justify-between items-end border-b border-slate-800 pb-4">
-                    <span className="text-slate-400 text-sm">Total Subjects</span>
-                    <span className="text-2xl font-bold text-white">{dashboardData.subjects}</span>
+                    <span className="text-slate-400 text-sm">
+                      Total Subjects
+                    </span>
+                    <span className="text-2xl font-bold text-white">
+                      {dashboardData.subjects}
+                    </span>
                   </div>
                   <div className="flex justify-between items-end border-b border-slate-800 pb-4">
-                    <span className="text-slate-400 text-sm">Locked Results</span>
-                    <span className="text-2xl font-bold text-red-400">{dashboardData.lockedResults}</span>
+                    <span className="text-slate-400 text-sm">
+                      Locked Results
+                    </span>
+                    <span className="text-2xl font-bold text-red-400">
+                      {dashboardData.lockedResults}
+                    </span>
                   </div>
                 </div>
               </div>
 
               {/* SECONDARY ACTION CARDS */}
-              {menuItems.filter(item => item.id !== 'assignments').map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className="group bg-slate-900/40 border border-slate-800 rounded-[2rem] p-6 text-left transition-all hover:bg-slate-800/60 hover:border-indigo-500/40"
-                >
-                  <div className={`mb-4 h-12 w-12 ${item.bgColor} ${item.color} rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform`}>
-                    {item.icon}
-                  </div>
-                  <h3 className="text-lg font-bold text-white mb-1">{item.label}</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed">{item.desc}</p>
-                </button>
-              ))}
+              {menuItems
+                .filter((item) => item.id !== "assignments")
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className="group bg-slate-900/40 border border-slate-800 rounded-[2rem] p-6 text-left transition-all hover:bg-slate-800/60 hover:border-indigo-500/40"
+                  >
+                    <div
+                      className={`mb-4 h-12 w-12 ${item.bgColor} ${item.color} rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform`}
+                    >
+                      {item.icon}
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-1">
+                      {item.label}
+                    </h3>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </button>
+                ))}
             </div>
           </>
         ) : (
           <div className="animate-in fade-in zoom-in-95 duration-500 bg-white text-black rounded-3xl overflow-hidden shadow-2xl min-h-[600px]">
             {/* White Container for Sub-components to maintain their original UI compatibility */}
             <div className="p-2 border-b flex items-center bg-gray-50">
-               <button onClick={() => setActiveTab("overview")} className="p-2 hover:bg-gray-200 rounded-full transition-colors text-gray-600">
-                  <ArrowLeft size={20} />
-               </button>
-               <span className="ml-2 font-bold text-gray-500 uppercase text-xs tracking-widest">
-                 Editing Mode / {activeTab.replace('_', ' ')}
-               </span>
+              <button
+                onClick={() => setActiveTab("overview")}
+                className="p-2 hover:bg-gray-200 rounded-full transition-colors text-gray-600"
+              >
+                <ArrowLeft size={20} />
+              </button>
+              <span className="ml-2 font-bold text-gray-500 uppercase text-xs tracking-widest">
+                Editing Mode / {activeTab.replace("_", " ")}
+              </span>
             </div>
-            
-      
-  
-  {activeTab === "assignments" && <ManageFacultyAssignments />}
-  {activeTab === "subjects" && <ManageSubjects />}
-  {activeTab === "manage_hod" && <ManageHodWrapper />}
-  
-  {/* ADD THIS CONDITION */}
-  {activeTab === "locked_results" && <LockedResults />}
+
+            {activeTab === "assignments" && <ManageFacultyAssignments />}
+            {activeTab === "subjects" && <ManageSubjects />}
+            {activeTab === "manage_hod" && <ManageHodWrapper />}
+            {activeTab === "profile" && <SuperHodProfile />}
+            {/* ADD THIS CONDITION */}
+            {activeTab === "locked_results" && <LockedResults />}
           </div>
         )}
-
       </div>
     </div>
   );

@@ -1,47 +1,46 @@
-// import React, { useEffect, useState } from "react";
-// import { fetchDataFromApi, postData, editData, deleteData } from "../../utils/api";
+// import React, { useEffect, useState, useContext } from "react";
+// import { fetchDataFromApi, postData } from "../../utils/api";
+// import axios from "axios";
+// // import { MyContext } from "../../App";
+// import { Trash2, CheckSquare, Square, PlusCircle, FileUp } from "lucide-react";
+// import { MyContext } from "../../App";
+
+// const apiUrl = import.meta.env.VITE_API_URL;
 
 // const ManageSubjects = () => {
+//   const context = useContext(MyContext);
 //   const [semester, setSemester] = useState("");
 //   const [subjectName, setSubjectName] = useState("");
 //   const [subjectCode, setSubjectCode] = useState("");
 //   const [subjects, setSubjects] = useState([]);
-//   const [editingId, setEditingId] = useState(null);
 //   const [loading, setLoading] = useState(false);
-//   const [message, setMessage] = useState({ text: "", type: "" });
 
-//   // ---------------- SESSION HANDLING ----------------
+//   const [excelSubjects, setExcelSubjects] = useState([]);
+//   const [selectedSubjects, setSelectedSubjects] = useState([]);
+//   const [showSuccessModal, setShowSuccessModal] = useState(false);
+//   const [createdSubjects, setCreatedSubjects] = useState([]);
+
 //   const currentMonth = new Date().getMonth() + 1;
 //   const currentYear = new Date().getFullYear();
-//   const startYear = 2026;
-//   const futureYears = 8;
-//   const years = Array.from(
-//     { length: currentYear - startYear + futureYears + 1 },
-//     (_, i) => startYear + i
-//   );
+//   const session =
+//     currentMonth <= 6
+//       ? `${currentYear}-01_${currentYear}-06`
+//       : `${currentYear}-07_${currentYear}-12`;
 
-//   const defaultHalf = currentMonth <= 6 ? "odd" : "even";
-//   const [selectedYear, setSelectedYear] = useState(currentYear);
-//   const [selectedHalf, setSelectedHalf] = useState(defaultHalf);
-
-//   const getSession = (year, half) => {
-//     return half === "odd" ? `${year}-01_${year}-06` : `${year}-07_${year}-12`;
+//   const fetchUploadedSubjects = async () => {
+//     const res = await fetchDataFromApi("/api/hod/get-uploaded-subjects");
+//     if (res?.success) setExcelSubjects(res.data || []);
 //   };
 
-//   const session = getSession(selectedYear, selectedHalf);
-
-//   // ---------------- FETCH SUBJECTS ----------------
-//   const getSubjects = async (sem, ses) => {
-//     if (!sem || !ses) return;
+//   const getSubjects = async () => {
+//     if (!semester) return;
 //     setLoading(true);
 //     try {
 //       const res = await fetchDataFromApi(
-//         `/api/hod/subjects/${sem}?session=${encodeURIComponent(ses)}`
+//         `/api/hod/subjects/${semester}?session=${encodeURIComponent(session)}`,
 //       );
-//       if (res?.success) setSubjects(res.data || []);
-//       else setSubjects([]);
-//     } catch (err) {
-//       console.error(err);
+//       setSubjects(res?.data || []);
+//     } catch {
 //       setSubjects([]);
 //     } finally {
 //       setLoading(false);
@@ -49,293 +48,383 @@
 //   };
 
 //   useEffect(() => {
-//     getSubjects(semester, session);
-//     setMessage({ text: "", type: "" });
-//   }, [semester, session]);
+//     getSubjects();
+//     fetchUploadedSubjects();
+//   }, [semester]);
+//   const handleExcelUpload = async (e) => {
+//     const file = e.target.files[0];
+//     if (!file) return;
 
-//   // ---------------- FORM HELPERS ----------------
-//   const resetForm = () => {
-//     setSubjectName("");
-//     setSubjectCode("");
-//     setEditingId(null);
-//   };
+//     const formData = new FormData();
+//     formData.append("file", file);
 
-//   const showMessage = (text, type = "success") => {
-//     setMessage({ text, type });
-//     setTimeout(() => setMessage({ text: "", type: "" }), 4000);
-//   };
+//     try {
+//       const res = await axios.post(
+//         `${apiUrl}/api/hod/upload-subject-excel`,
+//         formData,
+//         {
+//           headers: {
+//             Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+//           },
+//         },
+//       );
 
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     if (!semester || !session) return;
+//       if (res.data.success) {
+//         context?.openAlertBox(
+//           "success",
+//           `${res.data.count || 0} subjects added`,
+//         );
 
-//     const res = await postData("/api/hod/create-subject", {
-//       session,
-//       semester,
-//       subjectName,
-//       subjectCode,
-//     });
-
-//     if (res?.success) {
-//       showMessage(res.message || "Subject added successfully");
-//       resetForm();
-//       getSubjects(semester, session);
-//     } else {
-//       showMessage(res?.message || "Failed to add subject", "danger");
+//         fetchUploadedSubjects(); // 🔥 refresh immediately
+//       }
+//     } catch {
+//       context?.openAlertBox("error", "Upload failed");
 //     }
 //   };
 
-//   const handleUpdate = async (e) => {
-//     e.preventDefault();
-//     if (!editingId) return;
+//   // DELETE SELECTED (Matches Router Path)
+//   const handleDeleteSelected = async () => {
+//     if (selectedSubjects.length === 0) return;
+//     const ids = selectedSubjects.map((s) => s._id);
 
 //     try {
-//       const res = await editData(`/api/hod/update-subject/${editingId}`, {
+//       // NOTE: Changed path to match your Backend Router exactly
+//       const res = await axios.delete(
+//         `${apiUrl}/api/hod/delete-selected-uploaded-subjects`,
+//         {
+//           data: { ids },
+//           headers: {
+//             Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+//           },
+//         },
+//       );
+
+//       if (res.data.success) {
+//         context?.openAlertBox("success", "Selected items deleted");
+//         setExcelSubjects((prev) => prev.filter((s) => !ids.includes(s._id)));
+//         setSelectedSubjects([]);
+//       }
+//     } catch (err) {
+//       context?.openAlertBox("error", "Failed to delete items");
+//     }
+//   };
+
+//   // DELETE ALL (Matches Router Path)
+//   const handleDeleteAll = async () => {
+//     if (!window.confirm("Clear all uploaded subjects?")) return;
+//     try {
+//       const res = await axios.delete(
+//         `${apiUrl}/api/hod/delete-all-uploaded-subjects`,
+//         {
+//           headers: {
+//             Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+//           },
+//         },
+//       );
+//       if (res.data.success) {
+//         context?.openAlertBox("success", "Queue cleared");
+//         setExcelSubjects([]);
+//         setSelectedSubjects([]);
+//       }
+//     } catch (err) {
+//       context?.openAlertBox("error", "Failed to clear list");
+//     }
+//   };
+
+//   // MANUAL ADD (Now calling the correct API)
+//   // 1. ADD THIS CHECK TO BOTH CREATE FUNCTIONS
+//   const validateAction = () => {
+//   if (!semester || semester === "") {
+//     context?.openAlertBox("error", "Action Denied: Please select a semester first.");
+//     return false;
+//   }
+//   return true;
+// };
+
+//   // 2. UPDATED MANUAL SUBMIT
+//   const handleManualSubmit = async (e) => {
+//     e.preventDefault();
+//     if (!validateAction()) return; // Silent fail check
+
+//     try {
+//       const res = await postData("/api/hod/create-subject", {
+//         semester,
 //         session,
 //         subjectName,
 //         subjectCode,
 //       });
 
-//       if (res?.data?.success) {
-//         const updatedSubject = res.data.data;
-//         setSubjects((prev) =>
-//           prev.map((sub) => (sub._id === editingId ? updatedSubject : sub))
-//         );
-//         showMessage(res.data.message || "Subject updated successfully");
-//         resetForm();
+//       if (res?.success) {
+//         context?.openAlertBox("success", "Subject added successfully");
+//         setSubjectName("");
+//         setSubjectCode("");
+//         getSubjects();
 //       } else {
-//         showMessage(res?.data?.message || "Failed to update subject", "danger");
+//         context?.openAlertBox(
+//           "danger",
+//           res?.message || "Failed to add subject",
+//         );
 //       }
-//     } catch (error) {
-//       console.error("Update error:", error);
-//       showMessage("Update failed", "danger");
+//     } catch (err) {
+//       context?.openAlertBox("error", "Error connecting to server");
 //     }
 //   };
 
-//   const handleDelete = async (id) => {
-//     if (!window.confirm("Delete this subject?")) return;
+//   // 3. UPDATED BULK CREATE
+//   const handleBulkCreate = async () => {
+//     if (!validateAction()) return; // Silent fail check
+//     if (selectedSubjects.length === 0) {
+//       context?.openAlertBox("error", "Select at least one subject to create");
+//       return;
+//     }
+//     if(!semester)
+//     {
+//       context?.openAlertBox("error", "Select semester to create");
+//       return;
+//     }
 
-//     const res = await deleteData(`/api/hod/delete-subject/${id}`);
+//     setLoading(true);
+//     try {
+//       const payload = selectedSubjects.map((s) => ({
+//         subjectName: s.subjectName,
+//         subjectCode: s.subjectCode,
+//       }));
 
-//     if (res.success) {
-//       showMessage("Subject deleted successfully");
-//       getSubjects(semester, session);
-//     } else {
-//       showMessage(res.message || "Delete failed", "danger");
+//       const res = await postData("/api/hod/bulk-create-subjects", {
+//         semester,
+//         session,
+//         subjects: payload,
+//       });
+
+//       if (res?.success) {
+//         context?.openAlertBox(
+//           "success",
+//           `Successfully created ${res.createdCount} subjects`,
+//         );
+
+//         // Keep uncreated subjects in queue
+//         const createdIds = selectedSubjects.map((s) => s._id);
+//         setExcelSubjects((prev) =>
+//           prev.filter((s) => !createdIds.includes(s._id)),
+//         );
+
+//         setSelectedSubjects([]);
+//         getSubjects(); // Refresh the list
+//       }
+//     } catch (err) {
+//       context?.openAlertBox("danger", "Bulk creation failed");
+//     } finally {
+//       setLoading(false);
 //     }
 //   };
-
-//   const handleEdit = (sub) => {
-//     setSubjectName(sub.subjectName);
-//     setSubjectCode(sub.subjectCode);
-//     setEditingId(sub._id);
-//   };
-
 //   return (
-//     <div className="max-w-6xl mx-auto p-6">
-
-//       {/* Header */}
-//       <h2 className="text-2xl font-bold mb-6 text-gray-800">
-//         {editingId ? "Edit Subject" : "Manage Subjects"}
-//       </h2>
-
-//       {/* SESSION SELECT */}
-//       <div className="mb-4 flex gap-4 items-center">
-//         <select
-//           value={selectedYear}
-//           onChange={(e) => setSelectedYear(Number(e.target.value))}
-//           className="border rounded-lg px-3 py-2"
-//         >
-//           {years.map((yr) => (
-//             <option key={yr} value={yr}>{yr}</option>
-//           ))}
-//         </select>
-
-//         <select
-//           value={selectedHalf}
-//           onChange={(e) => setSelectedHalf(e.target.value)}
-//           className="border rounded-lg px-3 py-2"
-//         >
-//           <option value="odd">Jan–Jun</option>
-//           <option value="even">Jul–Dec</option>
-//         </select>
-
-//         <span className="font-semibold">Session: {session}</span>
+//     <div className="max-w-7xl mx-auto p-4 md:p-8">
+//       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+//         <h2 className="text-4xl font-black text-gray-800 tracking-tight">
+//           Manage Subjects
+//         </h2>
+//         <div className="bg-white border-2 border-blue-100 px-6 py-2 rounded-2xl shadow-sm">
+//           <span className="text-xs font-bold text-blue-400 uppercase block">
+//             Active Session
+//           </span>
+//           <span className="text-blue-700 font-bold">
+//             {session.replace("_", " / ")}
+//           </span>
+//         </div>
 //       </div>
 
-//       {/* Alert */}
-//       {message.text && (
-//         <div
-//           className={`mb-4 rounded-lg px-4 py-3 text-sm ${
-//             message.type === "danger"
-//               ? "bg-red-100 text-red-700"
-//               : "bg-green-100 text-green-700"
-//           }`}
-//         >
-//           {message.text}
-//         </div>
-//       )}
-
-//       {/* Form */}
-//       <div className="bg-white shadow-md rounded-xl p-6 mb-8 border">
-//         <form
-//           onSubmit={editingId ? handleUpdate : handleSubmit}
-//           className="grid md:grid-cols-3 gap-4"
-//         >
-//           {/* Semester */}
-//           <div>
-//             <label className="text-sm font-medium text-gray-700">Semester</label>
+//       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+//         {/* LEFT: Controls */}
+//         <div className="lg:col-span-4 space-y-6">
+//           <div className="bg-white p-6 rounded-[2rem] border-2 border-gray-100 shadow-sm">
+//             <label className="text-xs font-black text-gray-400 uppercase mb-3 block">
+//               1. Select Semester
+//             </label>
 //             <select
 //               value={semester}
-//               disabled={editingId}
 //               onChange={(e) => setSemester(e.target.value)}
-//               className="mt-1 w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
-//               required
+//               className="w-full bg-gray-50 border-none rounded-2xl px-5 py-4 focus:ring-4 focus:ring-blue-100 transition-all font-bold text-gray-700"
 //             >
-//               <option value="">Select Semester</option>
-//               {Array.from({ length: 8 }, (_, i) => i + 1).map((sem) => (
-//                 <option key={sem} value={sem}>Semester {sem}</option>
+//               <option value="">Choose Semester</option>
+//               {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+//                 <option key={s} value={s}>
+//                   Semester {s}
+//                 </option>
 //               ))}
 //             </select>
 //           </div>
 
-//           {/* Subject Name */}
-//           <div>
-//             <label className="text-sm font-medium text-gray-700">Subject Name</label>
-//             <input
-//               type="text"
-//               value={subjectName}
-//               onChange={(e) => setSubjectName(e.target.value)}
-//               placeholder="Data Structures"
-//               className="mt-1 w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
-//               required
-//             />
-//           </div>
-
-//           {/* Subject Code */}
-//           <div>
-//             <label className="text-sm font-medium text-gray-700">Subject Code</label>
-//             <input
-//               type="text"
-//               value={subjectCode}
-//               onChange={(e) => setSubjectCode(e.target.value)}
-//               placeholder="CS-301"
-//               className="mt-1 w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
-//               required
-//             />
-//           </div>
-
-//           {/* Submit */}
-//           <div className="md:col-span-3 flex gap-3 mt-2">
-//             <button
-//               type="submit"
-//               className={`px-6 py-2 rounded-lg font-medium text-white ${
-//                 editingId ? "bg-yellow-500 hover:bg-yellow-600" : "bg-blue-600 hover:bg-blue-700"
-//               }`}
-//             >
-//               {editingId ? "Update Subject" : "Add Subject"}
-//             </button>
-
-//             {editingId && (
+//           <div className="bg-white p-6 rounded-[2rem] border-2 border-gray-100 shadow-sm">
+//             <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+//               <PlusCircle size={20} className="text-blue-500" /> Quick Add
+//             </h3>
+//             <form onSubmit={handleManualSubmit} className="space-y-4">
+//               <input
+//                 value={subjectName}
+//                 onChange={(e) => setSubjectName(e.target.value)}
+//                 placeholder="Subject Name"
+//                 className="w-full bg-gray-50 border-none rounded-xl px-4 py-3"
+//                 required
+//               />
+//               <input
+//                 value={subjectCode}
+//                 onChange={(e) => setSubjectCode(e.target.value)}
+//                 placeholder="Code (e.g. CS101)"
+//                 className="w-full bg-gray-50 border-none rounded-xl px-4 py-3"
+//                 required
+//               />
 //               <button
-//                 type="button"
-//                 onClick={resetForm}
-//                 className="px-5 py-2 rounded-lg border hover:bg-gray-100"
+//                 type="submit"
+//                 className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold hover:scale-[1.02] transition-transform"
 //               >
-//                 Cancel
+//                 Create Now
 //               </button>
+//             </form>
+//           </div>
+//         </div>
+
+//         {/* RIGHT: Upload Queue */}
+//         <div className="lg:col-span-8">
+//           <div className="bg-white rounded-[2rem] border-2 border-gray-100 shadow-xl overflow-hidden flex flex-col h-[600px]">
+//             <div className="p-6 border-b flex justify-between items-center bg-white sticky top-0 z-10">
+//               <div>
+//                 <h3 className="text-xl font-black text-gray-800">
+//                   Excel Import Queue
+//                 </h3>
+//                 <p className="text-sm text-gray-400 font-medium">
+//                   {excelSubjects.length} subjects pending
+//                 </p>
+//               </div>
+//               <div className="flex gap-2">
+//                 <label className="cursor-pointer bg-blue-50 text-blue-600 p-3 rounded-xl hover:bg-blue-100 transition">
+//                   <FileUp size={20} />
+//                   <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-8 shadow-sm">
+//                     <h3 className="text-lg font-semibold mb-4">
+//                       Upload Subjects via Excel
+//                     </h3>
+
+//                     <input
+//                       type="file"
+//                       accept=".xlsx,.xls"
+//                       onChange={handleExcelUpload}
+//                       disabled={loading}
+//                       className="block w-full text-sm text-gray-500 file:mr-4 file:py-3 file:px-6 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-4"
+//                     />
+
+//                     {loading && (
+//                       <p className="text-blue-600 mt-2">
+//                         Uploading Excel file...
+//                       </p>
+//                     )}
+//                   </div>
+//                 </label>
+//                 <button
+//                   onClick={handleDeleteAll}
+//                   className="bg-red-50 text-red-500 p-3 rounded-xl hover:bg-red-100"
+//                 >
+//                   <Trash2 size={20} />
+//                 </button>
+//               </div>
+//             </div>
+
+//             <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-gray-50/50">
+//               {excelSubjects.map((sub) => {
+//                 const isSelected = selectedSubjects.some(
+//                   (s) => s._id === sub._id,
+//                 );
+//                 return (
+//                   <div
+//                     key={sub._id}
+//                     onClick={() =>
+//                       setSelectedSubjects((prev) =>
+//                         isSelected
+//                           ? prev.filter((s) => s._id !== sub._id)
+//                           : [...prev, sub],
+//                       )
+//                     }
+//                     className={`group flex items-center gap-4 p-4 rounded-2xl border-2 transition-all cursor-pointer ${isSelected ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100" : "bg-white border-transparent hover:border-blue-200"}`}
+//                   >
+//                     <div
+//                       className={`p-2 rounded-lg ${isSelected ? "bg-white/20" : "bg-blue-50"}`}
+//                     >
+//                       {isSelected ? (
+//                         <CheckSquare size={20} />
+//                       ) : (
+//                         <Square size={20} className="text-blue-300" />
+//                       )}
+//                     </div>
+//                     <div className="flex-1">
+//                       <p
+//                         className={`font-bold ${isSelected ? "text-white" : "text-gray-800"}`}
+//                       >
+//                         {sub.subjectName}
+//                       </p>
+//                       <p
+//                         className={`text-xs ${isSelected ? "text-blue-100" : "text-gray-400"}`}
+//                       >
+//                         {sub.subjectCode}
+//                       </p>
+//                     </div>
+//                   </div>
+//                 );
+//               })}
+//             </div>
+
+//             {selectedSubjects.length > 0 && (
+//               <div className="p-6 bg-white border-t flex gap-4">
+//                 <button
+//                   onClick={handleDeleteSelected}
+//                   className="flex-1 bg-red-100 text-red-600 py-4 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-red-200 transition"
+//                 >
+//                   Delete Selected
+//                 </button>
+//                 <button
+//                   onClick={handleBulkCreate}
+//                   className="flex-[2] bg-blue-600 text-white py-4 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-blue-700 shadow-lg shadow-blue-200 transition"
+//                 >
+//                   Create {selectedSubjects.length} Subjects
+//                 </button>
+//               </div>
 //             )}
 //           </div>
-//         </form>
+//         </div>
 //       </div>
 
-//       {/* Subjects Table */}
-//       {semester && (
-//         <div className="bg-white shadow-md rounded-xl border overflow-hidden">
-//           <div className="px-6 py-4 border-b bg-gray-50 font-semibold">
-//             Subjects – Semester {semester} – Session {session}
-//           </div>
-
-//           {loading ? (
-//             <div className="p-8 text-center text-gray-500">Loading subjects...</div>
-//           ) : subjects.length === 0 ? (
-//             <div className="p-8 text-center text-gray-500">No subjects found</div>
-//           ) : (
-//             <table className="w-full text-sm">
-//               <thead className="bg-gray-100 text-gray-700">
-//                 <tr>
-//                   <th className="text-left px-6 py-3">Subject</th>
-//                   <th className="text-left px-6 py-3">Code</th>
-//                   <th className="text-left px-6 py-3">Section</th>
-//                   <th className="text-left px-6 py-3">Created By</th>
-//                   <th className="text-center px-6 py-3">Actions</th>
-//                 </tr>
-//               </thead>
-
-//               <tbody>
-//                 {subjects.map((sub) => (
-//                   <tr key={sub._id} className="border-t hover:bg-gray-50 transition">
-//                     <td className="px-6 py-4 font-medium text-gray-800">{sub.subjectName}</td>
-//                     <td className="px-6 py-4">
-//                       <span className="bg-blue-100 text-blue-700 text-xs px-3 py-1 rounded-full">
-//                         {sub.subjectCode}
-//                       </span>
-//                     </td>
-//                     <td className="px-6 py-4">
-//                       <span className="bg-green-100 text-green-700 text-xs px-3 py-1 rounded-full">
-//                         {sub.section || "—"}
-//                       </span>
-//                     </td>
-//                     <td className="px-6 py-4 text-gray-500">{sub.createdByName || "—"}</td>
-//                     <td className="px-6 py-4 text-center space-x-2">
-//                       <button
-//                         onClick={() => handleEdit(sub)}
-//                         className="px-3 py-1 text-sm rounded-md bg-yellow-100 text-yellow-700 hover:bg-yellow-200"
-//                       >
-//                         Edit
-//                       </button>
-//                       <button
-//                         onClick={() => handleDelete(sub._id)}
-//                         className="px-3 py-1 text-sm rounded-md bg-red-100 text-red-700 hover:bg-red-200"
-//                       >
-//                         Delete
-//                       </button>
-//                     </td>
-//                   </tr>
-//                 ))}
-//               </tbody>
-//             </table>
-//           )}
-//         </div>
-//       )}
+//       {/* Existing Subjects Table... */}
 //     </div>
 //   );
 // };
 
 // export default ManageSubjects;
-
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useContext } from "react";
 import { fetchDataFromApi, postData } from "../../utils/api";
 import axios from "axios";
+import {
+  PlusCircle,
+  FileUp,
+  ListChecks,
+  Eye,
+  Trash2,
+  X,
+  CheckSquare,
+  Square,
+} from "lucide-react";
+import { MyContext } from "../../App";
 
 const apiUrl = import.meta.env.VITE_API_URL;
 
 const ManageSubjects = () => {
+  const context = useContext(MyContext);
   const [semester, setSemester] = useState("");
   const [subjectName, setSubjectName] = useState("");
   const [subjectCode, setSubjectCode] = useState("");
-  const [subjects, setSubjects] = useState([]);
+  const [subjects, setSubjects] = useState([]); // Enrolled (Live) subjects
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState({ text: "", type: "" });
+  const [showEnrolled, setShowEnrolled] = useState(false);
 
-  const [excelSubjects, setExcelSubjects] = useState([]);
+  const [excelSubjects, setExcelSubjects] = useState([]); // Pending Queue
   const [selectedSubjects, setSelectedSubjects] = useState([]);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [createdSubjects, setCreatedSubjects] = useState([]);
-  const [hideExcelSection, setHideExcelSection] = useState(false);
 
-  // SESSION
   const currentMonth = new Date().getMonth() + 1;
   const currentYear = new Date().getFullYear();
   const session =
@@ -343,13 +432,17 @@ const ManageSubjects = () => {
       ? `${currentYear}-01_${currentYear}-06`
       : `${currentYear}-07_${currentYear}-12`;
 
-  // FETCH SUBJECTS
+  const fetchUploadedSubjects = async () => {
+    const res = await fetchDataFromApi("/api/hod/get-uploaded-subjects");
+    if (res?.success) setExcelSubjects(res.data || []);
+  };
+
   const getSubjects = async () => {
     if (!semester) return;
     setLoading(true);
     try {
       const res = await fetchDataFromApi(
-        `/api/hod/subjects/${semester}?session=${encodeURIComponent(session)}`
+        `/api/hod/subjects/${semester}?session=${encodeURIComponent(session)}`,
       );
       setSubjects(res?.data || []);
     } catch {
@@ -359,601 +452,487 @@ const ManageSubjects = () => {
     }
   };
 
-  // FETCH EXCEL SUBJECTS
-  const fetchUploadedSubjects = async () => {
-    const res = await fetchDataFromApi("/api/hod/get-uploaded-subjects");
-    if (res?.success) setExcelSubjects(res.data || []);
-  };
-
   useEffect(() => {
     getSubjects();
     fetchUploadedSubjects();
   }, [semester]);
 
-  // MESSAGES
-  const showMessage = (text, type = "success") => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage({ text: "", type: "" }), 4000);
+  // --- DELETE HANDLERS ---
+
+  // 1. Delete Live Enrolled Subject (Side Panel)
+  const handleDeleteEnrolled = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this live subject?"))
+      return;
+    try {
+      const res = await axios.delete(`${apiUrl}/api/hod/delete-subject/${id}`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      });
+      if (res.data.success) {
+        context?.openAlertBox("success", "Subject deleted from database");
+        getSubjects(); // Refresh the list
+      }
+    } catch (err) {
+      context?.openAlertBox("error", "Failed to delete subject");
+    }
   };
 
-  // EXCEL UPLOAD
+  // 2. Delete Single Subject from Queue (Right List)
+  const handleDeleteFromQueue = async (id) => {
+    try {
+      const res = await axios.delete(
+        `${apiUrl}/api/hod/delete-uploaded-subject/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          },
+        },
+      );
+      if (res.data.success) {
+        setExcelSubjects((prev) => prev.filter((s) => s._id !== id));
+        setSelectedSubjects((prev) => prev.filter((s) => s._id !== id));
+      }
+    } catch (err) {
+      context?.openAlertBox("error", "Failed to remove from queue");
+    }
+  };
+  const handleDeleteSelected = async () => {
+    if (
+      !window.confirm(
+        `Delete ${selectedSubjects.length} selected subjects from queue?`,
+      )
+    )
+      return;
+
+    try {
+      // Option A: If your backend supports bulk delete
+      const ids = selectedSubjects.map((s) => s._id);
+      const res = await axios.post(
+        `${apiUrl}/api/hod/delete-multiple-uploaded`,
+        { ids },
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          },
+        },
+      );
+
+      if (res.data.success) {
+        context?.openAlertBox("success", "Selected subjects removed");
+        fetchUploadedSubjects();
+        setSelectedSubjects([]);
+      }
+    } catch (err) {
+      context?.openAlertBox("error", "Failed to delete selected items");
+    }
+  };
+  const handleDeleteAllQueue = async () => {
+    if (!window.confirm("Clear all uploaded subjects from queue?")) return;
+    try {
+      const res = await axios.delete(
+        `${apiUrl}/api/hod/delete-all-uploaded-subjects`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          },
+        },
+      );
+      if (res.data.success) {
+        context?.openAlertBox("success", "Queue cleared");
+        setExcelSubjects([]);
+        setSelectedSubjects([]);
+      }
+    } catch (err) {
+      context?.openAlertBox("error", "Failed to clear queue");
+    }
+  };
+
+  // --- LOGIC HANDLERS ---
+
+  const toggleSelectAll = () => {
+    if (selectedSubjects.length === excelSubjects.length) {
+      setSelectedSubjects([]);
+    } else {
+      setSelectedSubjects(excelSubjects);
+    }
+  };
+
   const handleExcelUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
-    if (!file.name.match(/\.(xlsx|xls)$/i)) {
-      showMessage("Please upload only Excel file (.xlsx or .xls)", "danger");
-      e.target.value = "";
-      return;
-    }
-
     setLoading(true);
+    const formData = new FormData();
+    formData.append("file", file);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
       const res = await axios.post(
         `${apiUrl}/api/hod/upload-subject-excel`,
         formData,
         {
           headers: {
             Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-            "Content-Type": "multipart/form-data",
           },
-        }
+        },
       );
-
-      if (res.data?.success) {
-        showMessage(`Excel uploaded successfully! ${res.data.count || 0} subjects found.`);
-        fetchUploadedSubjects();
-        e.target.value = "";
-        setHideExcelSection(false); // show section again after new upload
-      } else {
-        showMessage(res.data?.message || "Upload failed", "danger");
+      if (res.data.success) {
+        if (res.data.count == 0) {
+          context?.openAlertBox(
+            "error",
+            "Subject already present with same subject code and name",
+          );
+        } else {
+          context?.openAlertBox(
+            "success",
+            `${res.data.count} subjects added to queue`,
+          );
+          fetchUploadedSubjects();
+        }
       }
-    } catch (error) {
-      console.error("Upload error:", error);
-      showMessage("Upload failed. Please try again.", "danger");
+    } catch {
+      context?.openAlertBox("error", "Upload failed");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCheckboxChange = (sub) => {
-    if (selectedSubjects.some(s => s._id === sub._id)) {
-      setSelectedSubjects(prev => prev.filter(s => s._id !== sub._id));
-    } else {
-      setSelectedSubjects(prev => [...prev, sub]);
+  const handleManualSubmit = async (e) => {
+    e.preventDefault();
+    if (!semester)
+      return context?.openAlertBox("error", "Select a semester first.");
+    try {
+      const res = await postData("/api/hod/create-subject", {
+        semester,
+        session,
+        subjectName,
+        subjectCode,
+      });
+      if (res?.success) {
+        context?.openAlertBox("success", "Subject added successfully");
+        setSubjectName("");
+        setSubjectCode("");
+        getSubjects();
+      }
+    } catch (err) {
+      context?.openAlertBox("error", "Error connecting to server");
     }
   };
 
-  const handleSelectAll = () => {
-    setSelectedSubjects(excelSubjects);
-  };
-
-  // BULK CREATE
   const handleBulkCreate = async () => {
-    if (!semester) {
-      showMessage("Please select a semester first", "danger");
+    // if (!semester || selectedSubjects.length === 0) return;
+        if(!semester || selectedSubjects.length === 0)
+    {
+      context?.openAlertBox("error", "Select semester to create");
       return;
     }
-    if (selectedSubjects.length === 0) {
-      showMessage("Please select at least one subject", "danger");
-      return;
-    }
-
-    const payload = selectedSubjects.map((s) => ({
-      subjectName: s.subjectName,
-      subjectCode: s.subjectCode,
-    }));
-
     setLoading(true);
     try {
+      const payload = selectedSubjects.map((s) => ({
+        subjectName: s.subjectName,
+        subjectCode: s.subjectCode,
+      }));
       const res = await postData("/api/hod/bulk-create-subjects", {
         semester,
         session,
         subjects: payload,
       });
-
       if (res?.success) {
-        setCreatedSubjects(res.data || selectedSubjects); // store created subjects for modal
-        setShowSuccessModal(true);
+        context?.openAlertBox(
+          "success",
+          `Created ${res.createdCount} subjects`,
+        );
+        const createdIds = selectedSubjects.map((s) => s._id);
+        setExcelSubjects((prev) =>
+          prev.filter((s) => !createdIds.includes(s._id)),
+        );
         setSelectedSubjects([]);
-        setHideExcelSection(true);   // Hide excel section after successful create
-        getSubjects();               // Refresh main subjects table
-        showMessage(`Successfully created ${res.createdCount} subjects`, "success");
-      } else {
-        showMessage(res?.message || "Failed to create subjects", "danger");
+        getSubjects();
       }
     } catch (err) {
-      showMessage("Something went wrong", "danger");
+      context?.openAlertBox("danger", "Bulk creation failed");
     } finally {
       setLoading(false);
     }
   };
 
-  // MANUAL ADD
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!semester) {
-      showMessage("Please select semester", "danger");
-      return;
-    }
-
-    const res = await postData("/api/hod/create-subject", {
-      semester,
-      session,
-      subjectName,
-      subjectCode,
-    });
-
-    if (res?.success) {
-      showMessage("Subject added successfully");
-      setSubjectName("");
-      setSubjectCode("");
-      getSubjects();
-    }
-  };
-
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      <h2 className="text-3xl font-bold mb-6 text-gray-800">Manage Subjects</h2>
-
-      {message.text && (
-        <div className={`mb-4 p-4 rounded-lg text-sm font-medium ${
-          message.type === "danger" 
-            ? "bg-red-100 text-red-700 border border-red-300" 
-            : "bg-green-100 text-green-700 border border-green-300"
-        }`}>
-          {message.text}
+    <div className="max-w-7xl mx-auto p-4 md:p-6 bg-gray-50 min-h-screen relative overflow-hidden">
+      {/* HEADER SECTION */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+          <h2 className="text-3xl font-black text-gray-900 tracking-tight">
+            Manage Subjects
+          </h2>
+          <p className="text-gray-500 font-medium text-sm">
+            Organize curriculum and bulk import
+          </p>
         </div>
-      )}
-
-      {/* Semester Selector */}
-      <div className="mb-6">
-        <label className="block text-sm font-medium text-gray-700 mb-2">Select Semester</label>
-        <select
-          value={semester}
-          onChange={(e) => setSemester(e.target.value)}
-          className="w-full md:w-64 border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="">-- Choose Semester --</option>
-          {[1,2,3,4,5,6,7,8].map(s => (
-            <option key={s} value={s}>Semester {s}</option>
-          ))}
-        </select>
+        <div className="bg-white border border-gray-200 px-5 py-2 rounded-2xl shadow-sm flex flex-col items-end">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+            Current Session
+          </span>
+          <span className="text-blue-600 font-bold">
+            {session.replace("_", " / ")}
+          </span>
+        </div>
       </div>
 
-      {/* Manual Add */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-8 shadow-sm">
-        <h3 className="text-lg font-semibold mb-4">Add Subject Manually</h3>
-        <form onSubmit={handleSubmit} className="flex flex-wrap gap-3">
-          <input
-            value={subjectName}
-            onChange={(e) => setSubjectName(e.target.value)}
-            placeholder="Subject Name"
-            className="flex-1 min-w-[250px] border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            required
-          />
-          <input
-            value={subjectCode}
-            onChange={(e) => setSubjectCode(e.target.value)}
-            placeholder="Subject Code"
-            className="flex-1 min-w-[180px] border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            required
-          />
-          <button 
-            type="submit"
-            className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium transition"
-          >
-            Add Subject
-          </button>
-        </form>
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* LEFT: CONTROLS */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-white p-6 rounded-[1.5rem] border border-gray-200 shadow-sm">
+            <label className="text-[10px] font-black text-gray-400 uppercase mb-3 block">
+              Step 1: Target Semester
+            </label>
+            <select
+              value={semester}
+              onChange={(e) => setSemester(e.target.value)}
+              className="w-full bg-gray-50 border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 font-bold text-gray-700 outline-none mb-4"
+            >
+              <option value="">Choose Semester</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                <option key={s} value={s}>
+                  Semester {s}
+                </option>
+              ))}
+            </select>
+            {semester && (
+              <button
+                onClick={() => setShowEnrolled(true)}
+                className="w-full flex items-center justify-center gap-2 bg-blue-50 text-blue-600 py-3 rounded-xl font-bold text-sm hover:bg-blue-100 transition-colors"
+              >
+                <Eye size={16} /> View Enrolled Subjects
+              </button>
+            )}
+          </div>
 
-      {/* Excel Upload Section - Hidden after successful bulk create */}
-      {!hideExcelSection && (
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 mb-8 shadow-sm">
-          <h3 className="text-lg font-semibold mb-4">Upload Subjects via Excel</h3>
-          
-          <input 
-            type="file" 
-            accept=".xlsx,.xls" 
-            onChange={handleExcelUpload}
-            disabled={loading}
-            className="block w-full text-sm text-gray-500 file:mr-4 file:py-3 file:px-6 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-4"
-          />
+          {/* Quick Add Form */}
+          <div className="bg-white p-6 rounded-[1.5rem] border border-gray-200 shadow-sm">
+            <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <PlusCircle size={18} className="text-green-500" /> Quick Add
+            </h3>
+            <form onSubmit={handleManualSubmit} className="space-y-3">
+              <input
+                value={subjectName}
+                onChange={(e) => setSubjectName(e.target.value)}
+                placeholder="Subject Name"
+                className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm"
+                required
+              />
+              <input
+                value={subjectCode}
+                onChange={(e) => setSubjectCode(e.target.value)}
+                placeholder="Subject Code"
+                className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm"
+                required
+              />
+              <button
+                type="submit"
+                className="w-full bg-gray-900 text-white py-3 rounded-xl font-bold text-sm"
+              >
+                Create Subject
+              </button>
+            </form>
+          </div>
+        </div>
 
-          {loading && <p className="text-blue-600 mt-2">Uploading Excel file...</p>}
-
-          {excelSubjects.length > 0 && (
-            <div className="mt-6">
+        {/* RIGHT: UPLOAD QUEUE */}
+        <div className="lg:col-span-8">
+          <div className="bg-white rounded-[1.5rem] border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[550px]">
+            <div className="p-5 border-b bg-white">
               <div className="flex justify-between items-center mb-4">
-                <h4 className="font-medium">Uploaded Subjects ({excelSubjects.length})</h4>
+                <div>
+                  <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                    <ListChecks size={18} className="text-blue-600" /> Import
+                    Queue
+                  </h3>
+                  <p className="text-[10px] text-gray-400 font-bold uppercase">
+                    {excelSubjects.length} Pending
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  {excelSubjects.length > 0 && (
+                    <button
+                      onClick={toggleSelectAll}
+                      className="flex items-center gap-1.5 text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition font-bold text-xs"
+                    >
+                      {selectedSubjects.length === excelSubjects.length ? (
+                        <CheckSquare size={14} />
+                      ) : (
+                        <Square size={14} />
+                      )}{" "}
+                      Select All
+                    </button>
+                  )}
+                  <button
+                    onClick={handleDeleteAllQueue}
+                    className="flex items-center gap-1.5 text-red-500 hover:bg-red-50 px-3 py-1.5 rounded-lg font-bold text-xs"
+                  >
+                    <Trash2 size={14} /> Clear All
+                  </button>
+                </div>
+              </div>
+              <div className="relative group">
+                <input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={handleExcelUpload}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                />
+                <div className="border-2 border-dashed border-gray-100 group-hover:border-blue-400 group-hover:bg-blue-50/50 rounded-xl p-6 flex flex-col items-center justify-center gap-2">
+                  <FileUp
+                    size={24}
+                    className="text-gray-400 group-hover:text-blue-500"
+                  />
+                  <span className="text-sm font-bold text-gray-500">
+                    {loading ? "Processing..." : "Upload Excel Spreadsheet"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-gray-50/30">
+              {excelSubjects.map((sub) => {
+                const isSelected = selectedSubjects.some(
+                  (s) => s._id === sub._id,
+                );
+                return (
+                  <div
+                    key={sub._id}
+                    className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${isSelected ? "bg-blue-600 border-blue-600" : "bg-white border-gray-100 hover:border-blue-200"}`}
+                  >
+                    <div
+                      onClick={() =>
+                        setSelectedSubjects((prev) =>
+                          isSelected
+                            ? prev.filter((s) => s._id !== sub._id)
+                            : [...prev, sub],
+                        )
+                      }
+                      className="flex-1 flex items-center gap-4 cursor-pointer min-w-0"
+                    >
+                      <div
+                        className={`w-5 h-5 rounded flex items-center justify-center border ${isSelected ? "bg-white text-blue-600 border-white" : "border-gray-300"}`}
+                      >
+                        {isSelected && (
+                          <span className="font-black text-xs">✓</span>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`font-bold truncate text-sm ${isSelected ? "text-white" : "text-gray-800"}`}
+                        >
+                          {sub.subjectName}
+                        </p>
+                        <p
+                          className={`text-[10px] font-bold ${isSelected ? "text-blue-100" : "text-gray-400"}`}
+                        >
+                          CODE: {sub.subjectCode}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleDeleteFromQueue(sub._id)}
+                      className={`p-2 rounded-lg ${isSelected ? "text-blue-200 hover:text-white" : "text-gray-400 hover:text-red-500 hover:bg-red-50"}`}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {selectedSubjects.length > 0 && (
+              <div className="p-4 bg-white border-t flex gap-3">
                 <button
-                  onClick={handleSelectAll}
-                  className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+                  onClick={() => setSelectedSubjects([])}
+                  className="flex-1 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold text-xs uppercase"
                 >
-                  Select All
+                  Deselect
                 </button>
-              </div>
+                <button
+                  onClick={handleBulkCreate}
+                  className="flex-[2] bg-blue-600 text-white py-3 rounded-xl font-bold text-xs uppercase"
+                >
+                  Create {selectedSubjects.length} Selected
+                </button>
+                <button
+                  onClick={handleDeleteSelected}
+                  className="flex-1 bg-red-50 text-red-600 py-3 rounded-xl font-bold text-xs uppercase hover:bg-red-100"
+                >
+                  Delete ({selectedSubjects.length})
+                </button>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-auto border rounded-xl p-4 bg-gray-50">
-                {excelSubjects.map((sub) => (
-                  <div key={sub._id} className="flex items-center gap-3 bg-white p-4 rounded-xl border hover:shadow-sm transition">
-                    <input
-                      type="checkbox"
-                      checked={selectedSubjects.some(s => s._id === sub._id)}
-                      onChange={() => handleCheckboxChange(sub)}
-                      className="w-5 h-5 accent-blue-600"
-                    />
+               
+              </div>
+            )}
+
+            {/* OVERLAY PANEL: Enrolled Subjects View */}
+            {showEnrolled && (
+              <div className="fixed inset-0 z-50 flex justify-end bg-black/20 backdrop-blur-sm">
+                <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+                  <div className="p-6 border-b flex justify-between items-center bg-gray-900 text-white">
                     <div>
-                      <p className="font-medium">{sub.subjectName}</p>
-                      <p className="text-sm text-gray-500">{sub.subjectCode}</p>
+                      <h3 className="text-xl font-black">Enrolled Subjects</h3>
+                      <p className="text-xs text-gray-400 font-bold uppercase">
+                        Semester {semester}
+                      </p>
                     </div>
+                    <button
+                      onClick={() => setShowEnrolled(false)}
+                      className="p-2 hover:bg-white/10 rounded-full"
+                    >
+                      <X size={24} />
+                    </button>
                   </div>
-                ))}
+
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    {subjects.length === 0 ? (
+                      <div className="py-20 text-center text-gray-400 italic">
+                        No live subjects found.
+                      </div>
+                    ) : (
+                      subjects.map((sub, idx) => (
+                        <div
+                          key={idx}
+                          className="p-4 rounded-xl border border-gray-100 bg-gray-50 flex justify-between items-center group"
+                        >
+                          <div>
+                            <p className="font-bold text-gray-800">
+                              {sub.subjectName}
+                            </p>
+                            <p className="text-[10px] font-black text-blue-500 uppercase">
+                              {sub.subjectCode}
+                            </p>
+                          </div>
+                          {/* SWAPPED: Live Badge for Delete Button */}
+                          <button
+                            onClick={() => handleDeleteEnrolled(sub._id)}
+                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-100 md:opacity-0 group-hover:opacity-100"
+                            title="Delete Subject"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="p-6 border-t bg-gray-50">
+                    <button
+                      onClick={() => setShowEnrolled(false)}
+                      className="w-full py-3 bg-gray-200 text-gray-700 rounded-xl font-bold"
+                    >
+                      Close View
+                    </button>
+                  </div>
+                </div>
               </div>
-
-              <button
-                onClick={handleBulkCreate}
-                disabled={selectedSubjects.length === 0 || loading}
-                className={`mt-6 w-full py-4 rounded-xl font-semibold text-white transition ${
-                  selectedSubjects.length === 0 
-                    ? "bg-gray-400 cursor-not-allowed" 
-                    : "bg-green-600 hover:bg-green-700"
-                }`}
-              >
-                Create Selected Subjects ({selectedSubjects.length})
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Main Subjects Table */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-        <h3 className="text-lg font-semibold mb-4">Existing Subjects (Semester {semester || "—"})</h3>
-        
-        {loading ? (
-          <p className="text-center py-8 text-gray-500">Loading subjects...</p>
-        ) : subjects.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="text-left p-4 font-medium">Subject Name</th>
-                  <th className="text-left p-4 font-medium">Subject Code</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subjects.map((s) => (
-                  <tr key={s._id} className="border-t hover:bg-gray-50">
-                    <td className="p-4 font-medium">{s.subjectName}</td>
-                    <td className="p-4 text-gray-600">{s.subjectCode}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            )}
           </div>
-        ) : (
-          <p className="text-center py-12 text-gray-500">No subjects found for selected semester</p>
-        )}
+        </div>
       </div>
-
-      {/* Success Modal - Shows all created subjects */}
-      {showSuccessModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-hidden shadow-2xl">
-            <div className="p-6 border-b">
-              <h3 className="text-2xl font-bold text-green-600">✅ Subjects Created Successfully!</h3>
-              <p className="text-gray-600 mt-1">Following subjects have been added for Semester {semester}</p>
-            </div>
-
-            <div className="p-6 max-h-[60vh] overflow-auto">
-              <div className="space-y-3">
-                {createdSubjects.map((sub, index) => (
-                  <div key={index} className="flex justify-between items-center bg-green-50 p-4 rounded-2xl border border-green-100">
-                    <div>
-                      <p className="font-semibold">{sub.subjectName}</p>
-                      <p className="text-sm text-green-700">{sub.subjectCode}</p>
-                    </div>
-                    <span className="text-green-600 text-xl">✓</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-6 border-t flex justify-end">
-              <button
-                onClick={() => {
-                  setShowSuccessModal(false);
-                  setCreatedSubjects([]);
-                }}
-                className="px-8 py-3 bg-gray-800 hover:bg-gray-900 text-white rounded-2xl font-medium transition"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
 
 export default ManageSubjects;
-// import React, { useEffect, useState } from "react";
-// import { fetchDataFromApi, postData, editData, deleteData } from "../../utils/api";
-
-// const ManageSubjects = () => {
-//   const [semester, setSemester] = useState("");
-//   const [subjectName, setSubjectName] = useState("");
-//   const [subjectCode, setSubjectCode] = useState("");
-//   const [subjects, setSubjects] = useState([]);
-//   const [editingId, setEditingId] = useState(null);
-//   const [loading, setLoading] = useState(false);
-//   const [message, setMessage] = useState({ text: "", type: "" });
-
-//   // ---------------- DYNAMIC SESSION HANDLING ----------------
-//   // Automatically calculates session based on current date
-//   const currentMonth = new Date().getMonth() + 1;
-//   const currentYear = new Date().getFullYear();
-  
-//   // Logic: Jan-Jun = odd, Jul-Dec = even
-//   const sessionType = currentMonth <= 6 ? "odd" : "even";
-//   const session = sessionType === "odd" 
-//     ? `${currentYear}-01_${currentYear}-06` 
-//     : `${currentYear}-07_${currentYear}-12`;
-
-//   // ---------------- FETCH SUBJECTS ----------------
-//   const getSubjects = async (sem, ses) => {
-//     if (!sem || !ses) return;
-//     setLoading(true);
-//     try {
-//       const res = await fetchDataFromApi(
-//         `/api/hod/subjects/${sem}?session=${encodeURIComponent(ses)}`
-//       );
-//       if (res?.success) setSubjects(res.data || []);
-//       else setSubjects([]);
-//     } catch (err) {
-//       console.error(err);
-//       setSubjects([]);
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   useEffect(() => {
-//     getSubjects(semester, session);
-//     setMessage({ text: "", type: "" });
-//   }, [semester, session]);
-
-//   // ---------------- FORM HELPERS ----------------
-//   const resetForm = () => {
-//     setSubjectName("");
-//     setSubjectCode("");
-//     setEditingId(null);
-//   };
-
-//   const showMessage = (text, type = "success") => {
-//     setMessage({ text, type });
-//     setTimeout(() => setMessage({ text: "", type: "" }), 4000);
-//   };
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     if (!semester || !session) return;
-
-//     const res = await postData("/api/hod/create-subject", {
-//       session,
-//       semester,
-//       subjectName,
-//       subjectCode,
-//     });
-
-//     if (res?.success) {
-//       showMessage(res.message || "Subject added successfully");
-//       resetForm();
-//       getSubjects(semester, session);
-//     } else {
-//       showMessage(res?.message || "Failed to add subject", "danger");
-//     }
-//   };
-
-//   const handleUpdate = async (e) => {
-//     e.preventDefault();
-//     if (!editingId) return;
-
-//     try {
-//       const res = await editData(`/api/hod/update-subject/${editingId}`, {
-//         session,
-//         subjectName,
-//         subjectCode,
-//       });
-
-//       if (res?.data?.success) {
-//         const updatedSubject = res.data.data;
-//         setSubjects((prev) =>
-//           prev.map((sub) => (sub._id === editingId ? updatedSubject : sub))
-//         );
-//         showMessage(res.data.message || "Subject updated successfully");
-//         resetForm();
-//       } else {
-//         showMessage(res?.data?.message || "Failed to update subject", "danger");
-//       }
-//     } catch (error) {
-//       console.error("Update error:", error);
-//       showMessage("Update failed", "danger");
-//     }
-//   };
-
-//   const handleDelete = async (id) => {
-//     if (!window.confirm("Delete this subject?")) return;
-
-//     const res = await deleteData(`/api/hod/delete-subject/${id}`);
-
-//     if (res.success) {
-//       showMessage("Subject deleted successfully");
-//       getSubjects(semester, session);
-//     } else {
-//       showMessage(res.message || "Delete failed", "danger");
-//     }
-//   };
-
-//   const handleEdit = (sub) => {
-//     setSubjectName(sub.subjectName);
-//     setSubjectCode(sub.subjectCode);
-//     setEditingId(sub._id);
-//   };
-
-//   return (
-//     <div className="max-w-6xl mx-auto p-6">
-//       {/* Header */}
-//       <div className="flex justify-between items-center mb-6">
-//         <h2 className="text-2xl font-bold text-gray-800">
-//           {editingId ? "Edit Subject" : "Manage Subjects"}
-//         </h2>
-//         <div className="bg-blue-50 text-blue-700 px-4 py-2 rounded-lg border border-blue-100 font-medium">
-//           Current Session: {session.replace("_", " to ")}
-//         </div>
-//       </div>
-
-//       {/* Alert */}
-//       {message.text && (
-//         <div
-//           className={`mb-4 rounded-lg px-4 py-3 text-sm ${
-//             message.type === "danger"
-//               ? "bg-red-100 text-red-700"
-//               : "bg-green-100 text-green-700"
-//           }`}
-//         >
-//           {message.text}
-//         </div>
-//       )}
-
-//       {/* Form */}
-//       <div className="bg-white shadow-md rounded-xl p-6 mb-8 border">
-//         <form
-//           onSubmit={editingId ? handleUpdate : handleSubmit}
-//           className="grid md:grid-cols-3 gap-4"
-//         >
-//           <div>
-//             <label className="text-sm font-medium text-gray-700">Semester</label>
-//             <select
-//               value={semester}
-//               disabled={editingId}
-//               onChange={(e) => setSemester(e.target.value)}
-//               className="mt-1 w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
-//               required
-//             >
-//               <option value="">Select Semester</option>
-//               {Array.from({ length: 8 }, (_, i) => i + 1).map((sem) => (
-//                 <option key={sem} value={sem}>Semester {sem}</option>
-//               ))}
-//             </select>
-//           </div>
-
-//           <div>
-//             <label className="text-sm font-medium text-gray-700">Subject Name</label>
-//             <input
-//               type="text"
-//               value={subjectName}
-//               onChange={(e) => setSubjectName(e.target.value)}
-//               placeholder="e.g. Operating Systems"
-//               className="mt-1 w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
-//               required
-//             />
-//           </div>
-
-//           <div>
-//             <label className="text-sm font-medium text-gray-700">Subject Code</label>
-//             <input
-//               type="text"
-//               value={subjectCode}
-//               onChange={(e) => setSubjectCode(e.target.value)}
-//               placeholder="e.g. CS-402"
-//               className="mt-1 w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
-//               required
-//             />
-//           </div>
-
-//           <div className="md:col-span-3 flex gap-3 mt-2">
-//             <button
-//               type="submit"
-//               className={`px-6 py-2 rounded-lg font-medium text-white ${
-//                 editingId ? "bg-yellow-500 hover:bg-yellow-600" : "bg-blue-600 hover:bg-blue-700"
-//               }`}
-//             >
-//               {editingId ? "Update Subject" : "Add Subject"}
-//             </button>
-
-//             {editingId && (
-//               <button
-//                 type="button"
-//                 onClick={resetForm}
-//                 className="px-5 py-2 rounded-lg border hover:bg-gray-100"
-//               >
-//                 Cancel
-//               </button>
-//             )}
-//           </div>
-//         </form>
-//       </div>
-
-//       {/* Subjects Table */}
-//       {semester && (
-//         <div className="bg-white shadow-md rounded-xl border overflow-hidden">
-//           <div className="px-6 py-4 border-b bg-gray-50 font-semibold flex justify-between">
-//             <span>Subjects for Semester {semester}</span>
-//             <span className="text-gray-500 text-sm font-normal">Auto-detect Session: {session}</span>
-//           </div>
-
-//           {loading ? (
-//             <div className="p-8 text-center text-gray-500">Loading subjects...</div>
-//           ) : subjects.length === 0 ? (
-//             <div className="p-8 text-center text-gray-500">No subjects found for this semester.</div>
-//           ) : (
-//             <table className="w-full text-sm">
-//               <thead className="bg-gray-100 text-gray-700">
-//                 <tr>
-//                   <th className="text-left px-6 py-3">Subject</th>
-//                   <th className="text-left px-6 py-3">Code</th>
-//                   <th className="text-center px-6 py-3">Actions</th>
-//                 </tr>
-//               </thead>
-//               <tbody>
-//                 {subjects.map((sub) => (
-//                   <tr key={sub._id} className="border-t hover:bg-gray-50 transition">
-//                     <td className="px-6 py-4 font-medium text-gray-800">{sub.subjectName}</td>
-//                     <td className="px-6 py-4">
-//                       <span className="bg-blue-100 text-blue-700 text-xs px-3 py-1 rounded-full">
-//                         {sub.subjectCode}
-//                       </span>
-//                     </td>
-//                     <td className="px-6 py-4 text-center space-x-2">
-//                       <button
-//                         onClick={() => handleEdit(sub)}
-//                         className="px-3 py-1 text-sm rounded-md bg-yellow-100 text-yellow-700 hover:bg-yellow-200"
-//                       >
-//                         Edit
-//                       </button>
-//                       <button
-//                         onClick={() => handleDelete(sub._id)}
-//                         className="px-3 py-1 text-sm rounded-md bg-red-100 text-red-700 hover:bg-red-200"
-//                       >
-//                         Delete
-//                       </button>
-//                     </td>
-//                   </tr>
-//                 ))}
-//               </tbody>
-//             </table>
-//           )}
-//         </div>
-//       )}
-//     </div>
-//   );
-// };
-
-// export default ManageSubjects;

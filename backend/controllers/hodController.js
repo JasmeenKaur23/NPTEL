@@ -14,7 +14,6 @@ import prevRecord from "../models/prevRecord.js";
 import ExcelJS from "exceljs";
 import SubjectTemplate from "../models/subjectTemplate.js";
 
-
 cloudinary.config({
   cloud_name: process.env.cloudinary_Config_Cloud_Name,
   api_key: process.env.cloudinary_Config_api_key,
@@ -202,7 +201,6 @@ export async function loginHodController(request, response) {
         success: false,
       });
     }
-
 
     const checkPassword = await bcryptjs.compare(password, user.password);
 
@@ -856,7 +854,7 @@ export async function registerFacultyController(request, response) {
         email: newFaculty.email,
         id: newFaculty._id,
       },
-      process.env.JSON_WEB_TOKEN_SECRET_KEY
+      process.env.JSON_WEB_TOKEN_SECRET_KEY,
     );
 
     return response.status(200).json({
@@ -1176,12 +1174,11 @@ export const createSubjectController = async (req, res) => {
 };
 export const getSubjectsBySemester = async (req, res) => {
   try {
-    
     const semester = Number(req.params.semester); // ⭐ FIX
 
-   const { session } = req.query; // get from query
+    const { session } = req.query; // get from query
 
-const subjects = await subjectModel.find({ semester, session });
+    const subjects = await subjectModel.find({ semester, session });
 
     res.status(200).json({
       success: true,
@@ -1252,7 +1249,6 @@ export const bulkCreateSubjectsController = async (req, res) => {
       skippedCount: skipped.length,
       data: created,
     });
-
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -1261,9 +1257,9 @@ export const bulkCreateSubjectsController = async (req, res) => {
   }
 };
 
-
 export const uploadSubjectExcelController = async (req, res) => {
   try {
+    const { semester } = req.body;
     if (!req.file) {
       return res.status(400).json({
         success: false,
@@ -1279,7 +1275,7 @@ export const uploadSubjectExcelController = async (req, res) => {
     const subjects = [];
 
     worksheet.eachRow((row, rowNumber) => {
-      if (rowNumber === 1) return; // skip header
+      if (rowNumber === 1) return;
 
       const subjectCode = row.getCell(1).value?.toString().trim().toUpperCase();
       const subjectName = row.getCell(2).value?.toString().trim().toUpperCase();
@@ -1288,26 +1284,41 @@ export const uploadSubjectExcelController = async (req, res) => {
         subjects.push({
           subjectCode,
           subjectName,
+          semester,
           uploadedBy: req.userId,
         });
       }
     });
+// await SubjectTemplate.insertMany(
+//   parsedSubjects.map((s) => ({
+//     subjectName: s.subjectName,
+//     subjectCode: s.subjectCode,
+//     semester, // ✅ SAVE IT
+//     uploadedBy: req.userId
+//   }))
+// );
+    // ✅ REMOVE DUPLICATES BEFORE INSERT
+    const existing = await SubjectTemplate.find({
+      uploadedBy: req.userId,
+    });
 
-    // clear old
-    await SubjectTemplate.deleteMany({ uploadedBy: req.userId });
+    const existingCodes = new Set(existing.map((s) => s.subjectCode));
 
-    // insert new
-    await SubjectTemplate.insertMany(subjects);
+    const newSubjects = subjects.filter(
+      (s) => !existingCodes.has(s.subjectCode),
+    );
 
-    // delete file
+    if (newSubjects.length > 0) {
+      await SubjectTemplate.insertMany(newSubjects);
+    }
+
     fs.unlinkSync(req.file.path);
 
     res.json({
       success: true,
-      message: "Excel uploaded successfully",
-      count: subjects.length,
+      message: "Excel uploaded (appended)",
+      count: newSubjects.length,
     });
-
   } catch (err) {
     console.error(err);
     res.status(500).json({
@@ -1326,7 +1337,6 @@ export const getUploadedSubjectsController = async (req, res) => {
       success: true,
       data: subjects,
     });
-
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -1340,7 +1350,7 @@ export const getSubjectsWithAssignment = async (req, res) => {
     const { semester, section } = req.params;
     const { session } = req.query; // ← now read from query
 
-   const subjects = await subjectModel.find({ semester, session });
+    const subjects = await subjectModel.find({ semester, session });
 
     let assignmentFilter = {
       semester: Number(semester),
@@ -1488,7 +1498,99 @@ export const deleteSubjectController = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+export const deleteSelectedUploadedSubjectsController = async (req, res) => {
+  try {
+    const { ids } = req.body;
 
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid IDs provided",
+      });
+    }
+
+    const result = await SubjectTemplate.deleteMany({
+      _id: { $in: ids },
+      uploadedBy: req.userId, // ✅ IMPORTANT (security + correctness)
+    });
+
+    res.json({
+      success: true,
+      deletedCount: result.deletedCount,
+      message: "Selected subjects deleted",
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+export const deleteAllUploadedSubjectsController = async (req, res) => {
+  try {
+    await SubjectTemplate.deleteMany({ uploadedBy: req.userId }); // 🔥 important filter
+
+    res.json({ success: true, message: "All subjects deleted" });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+export const uploadPreviewSubjectsController = async (req, res) => {
+  try {
+    const { subjects } = req.body;
+
+    if (!subjects || subjects.length === 0) {
+      return res.json({ success: false, message: "No data received" });
+    }
+
+    // ✅ append (no overwrite)
+    const formatted = subjects.map((s) => ({
+      subjectName: s.subjectName,
+      subjectCode: s.subjectCode,
+      fileName: s.fileName || "Manual",
+    }));
+
+    await UploadedSubject.insertMany(formatted);
+
+    res.json({
+      success: true,
+      count: formatted.length,
+      message: "Subjects added successfully",
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+export const deleteUploadedSubject = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const deleted = await SubjectTemplate.findOneAndDelete({
+      _id: id,
+      uploadedBy: req.userId, // 🔥 security + correctness
+    });
+
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "Subject not found",
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: "Subject deleted successfully",
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
 export const updateSubjectController = async (req, res) => {
   try {
     const subjectId = req.params.id;

@@ -9,6 +9,11 @@ import {
   deleteFacultyController,
   deleteSubjectController,
   exportPreviousResults,
+  
+  deleteSelectedUploadedSubjectsController,
+  deleteAllUploadedSubjectsController,
+  uploadPreviewSubjectsController,
+
   forgotPasswordController,
   getAllAssignedClasses,
   getAllFaculties,
@@ -35,6 +40,7 @@ import {
   uploadSubjectExcelController,
   verifyForgotPasswordOtp,
   viewPreviousResults,
+  deleteUploadedSubject,
 
 } from "../controllers/hodController.js";
 import auth from "../middlewares/auth.js";
@@ -110,6 +116,47 @@ HodRouter.delete(
     requiredPermissions: ["DELETE_SUBJECT"],
   }),
   deleteSubjectController,
+);
+// ✅ Delete selected uploaded subjects
+HodRouter.delete(
+  "/delete-selected-uploaded-subjects",
+  auth,
+  authorizeRole({
+    allowedDesignations: ["HOD", "SUPER_HOD"],
+    requiredPermissions: ["DELETE_SUBJECT"],
+  }),
+  deleteSelectedUploadedSubjectsController
+);
+
+// ✅ Delete ALL uploaded subjects
+HodRouter.delete(
+  "/delete-all-uploaded-subjects",
+  auth,
+  authorizeRole({
+    allowedDesignations: ["HOD", "SUPER_HOD"],
+    requiredPermissions: ["DELETE_SUBJECT"],
+  }),
+  deleteAllUploadedSubjectsController
+);
+HodRouter.delete(
+  "/delete-uploaded-subject/:id",
+  auth,
+  authorizeRole({
+    allowedDesignations: ["HOD", "SUPER_HOD"],
+    requiredPermissions: ["DELETE_SUBJECT"],
+  }),
+  deleteUploadedSubject
+)
+
+// ✅ Upload preview subjects (from frontend parsed Excel)
+HodRouter.post(
+  "/upload-preview-subjects",
+  auth,
+  authorizeRole({
+    allowedDesignations: ["HOD", "SUPER_HOD"],
+    requiredPermissions: ["CREATE_SUBJECTS"],
+  }),
+  uploadPreviewSubjectsController
 );
 
 // HodRouter.get("/hod/faculties", auth, getAllFaculties);

@@ -769,10 +769,238 @@ export async function uploadStudentsController(req, res) {
   }
 }
 
+// export async function uploadStudentMarksController(req, res) {
+//   try {
+//     const {
+//       rollNo, // ← ADD THIS
+//       classId,
+//       nptelInternal = 0,
+//       nptelExternal = 0,
+//       collegeExternalManual,
+//       nptelExternalAbsent = false,
+//       collegeExternalAbsent = false,
+//       isEnrolled,
+//       isRegistered,
+//     } = req.body;
+//     if (!rollNo) {
+//       return res.json({
+//         success: false,
+//         message: "rollNo is required",
+//       });
+//     }
+
+//     const student = await Students.findOne({ rollNo: rollNo }); // ← use rollNo from body
+
+//     if (!student) {
+//       return res.json({
+//         success: false,
+//         message: "Student not found",
+//       });
+//     }
+//     // const student = await Students.findOne({ rollNo: req.params.rollNo });
+
+//     if (!student) {
+//       return res.json({
+//         success: false,
+//         message: "Student not found",
+//       });
+//     }
+
+//     if (student.isLocked) {
+//       return res.json({
+//         success: false,
+//         message: "Marks are locked",
+//       });
+//     }
+
+//     // ✅ ALWAYS KEEP SESSION SAFE (important for your system)
+//     if (!student.session) {
+//       return res.json({
+//         success: false,
+//         message: "Session missing for student",
+//       });
+//     }
+
+//     // -------------------------
+//     // SAFE TYPE CONVERSION
+//     // -------------------------
+//     const internal25 = Number(nptelInternal) || 0;
+//     const external75 = Number(nptelExternal) || 0;
+//     const manualMarks = Number(collegeExternalManual) || 0;
+
+//     // -------------------------
+//     // SAVE BASIC DATA (SAFE UPDATE)
+//     // -------------------------
+//     if (isEnrolled !== undefined) student.isEnrolled = isEnrolled;
+//     if (isRegistered !== undefined) student.isRegistered = isRegistered;
+
+//     student.nptelInternal = internal25;
+//     student.nptelExternal = external75;
+
+//     student.nptelExternalAbsent = Boolean(nptelExternalAbsent);
+//     student.collegeExternalAbsent = Boolean(collegeExternalAbsent);
+
+//     // -------------------------
+//     // 1️⃣ INTERNAL CONVERSION (25 → 40)
+//     // -------------------------
+//     const internal40 = (internal25 / 25) * 40;
+
+//     // -------------------------
+//     // 2️⃣ EXTERNAL LOGIC (75 → 60)
+//     // -------------------------
+//     // let external60 = 0;
+//     // -------------------------
+//     // ============================
+// // 2️⃣ EXTERNAL LOGIC (75 → 60)  - FIXED & IMPROVED
+// // ============================
+// let external60 = 0;
+
+// if (student.collegeExternalAbsent) {
+//   external60 = 0;
+// } 
+// // 🔥 PRIORITY 1: Use manual college marks if faculty entered anything
+// else if (collegeExternalManual !== undefined && 
+//          collegeExternalManual !== null && 
+//          collegeExternalManual !== "" && 
+//          manualMarks > 0) {
+  
+//   external60 = manualMarks;                    // ← Use raw college marks
+// } 
+// // Priority 2: NPTEL is absent → use manual or 0
+// else if (student.nptelExternalAbsent) {
+//   external60 = manualMarks || 0;
+// } 
+// // Priority 3: Not enrolled or not registered → use manual
+// else if (!student.isEnrolled || !student.isRegistered) {
+//   external60 = manualMarks || 0;
+// } 
+// // Priority 4: Fallback to NPTEL conversion ONLY if no manual marks provided
+// else {
+//   external60 = (external75 / 75) * 60;
+// }
+
+// // Optional strong override: If NPTEL failed but manual marks entered → always allow override
+// if (external75 < 30 && manualMarks > 0) {
+//   external60 = manualMarks;
+// }
+//     // if (student.collegeExternalAbsent) {
+//     //   external60 = 0;
+//     // } else if (!student.isEnrolled) {
+//     //   external60 = manualMarks;
+//     // } else if (student.isEnrolled && !student.isRegistered) {
+//     //   external60 = manualMarks;
+//     // } else {
+//     //   if (student.nptelExternalAbsent) {
+//     //     external60 = manualMarks;
+//     //   } else {
+//     //     external60 = (external75 / 75) * 60;
+
+//     // NPTEL fail → allow override
+//     //   if (external75 < 30 && collegeExternalManual !== undefined) {
+//     //     external60 = manualMarks;
+//     //   }
+//     // }
+//     // }
+
+//     // -------------------------
+//     // 3️⃣ REDISTRIBUTION (40-60 split)
+//     // -------------------------
+//     // let collegeInternal = 0;
+//     // let collegeExternal = 0;
+
+//     // if (student.collegeExternalAbsent) {
+//     //   collegeInternal = internal40 * 0.4;
+//     //   collegeExternal = 0;
+//     // } else {
+//     //   const tempTotal = internal40 + external60;
+
+//     //   if (tempTotal === 0) {
+//     //     collegeInternal = 0;
+//     //     collegeExternal = 0;
+//     //   } else {
+//     //     collegeInternal = tempTotal * 0.4;
+//     //     collegeExternal = tempTotal * 0.6;
+//     //   }
+//     // }
+// // 3️⃣ REDISTRIBUTION
+// let collegeInternal = 0;
+// let collegeExternal = 0;
+
+// if (student.collegeExternalAbsent) {
+//   collegeInternal = internal40 * 0.4;
+//   collegeExternal = 0;
+// } else {
+//   const tempTotal = internal40 + external60;
+
+//   if (tempTotal === 0) {
+//     collegeInternal = 0;
+//     collegeExternal = 0;
+//   } else {
+//     collegeInternal = Number((tempTotal * 0.4).toFixed(2));
+//     collegeExternal = Number((tempTotal * 0.6).toFixed(2));
+//   }
+// }
+//     // -------------------------
+//     // 4️⃣ ROUNDING
+//     // -------------------------
+//     collegeInternal = Number(collegeInternal.toFixed(2));
+//     collegeExternal = Number(collegeExternal.toFixed(2));
+
+//     const total = Number((collegeInternal + collegeExternal).toFixed(2));
+
+//     // -------------------------
+//     // 5️⃣ CERTIFICATION
+//     // -------------------------
+//     const isCertified =
+//       student.isEnrolled &&
+//       student.isRegistered &&
+//       !student.nptelExternalAbsent &&
+//       internal25 >= 10 &&
+//       external75 >= 30;
+
+//     // -------------------------
+//     // 6️⃣ RESULT STATUS
+//     // -------------------------
+//     let resultStatus = "FAIL";
+
+//     if (student.collegeExternalAbsent) {
+//       resultStatus = "ABSENT";
+//     } else if (collegeInternal >= 16 && collegeExternal >= 27) {
+//       resultStatus = "PASS";
+//     }
+
+//     // -------------------------
+//     // SAVE FINAL
+//     // -------------------------
+//     student.collegeInternal = collegeInternal;
+//     student.collegeExternal = collegeExternal;
+//     student.total = total;
+
+//     student.resultStatus = resultStatus;
+//     student.isCertified = isCertified;
+//     student.marksEntered = true;
+// student.collegeExternalRaw = manualMarks;     // save what faculty actually entered
+// student.nptelExternalRaw = external75;        // optional
+//     await student.save();
+
+//     return res.json({
+//       success: true,
+//       message: "Marks uploaded successfully",
+//       data: student,
+//     });
+//   } catch (err) {
+//     console.error("Marks Upload Error:", err);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: err.message || "Server error",
+//     });
+//   }
+// }
 export async function uploadStudentMarksController(req, res) {
   try {
     const {
-      rollNo, // ← ADD THIS
+      rollNo,
       classId,
       nptelInternal = 0,
       nptelExternal = 0,
@@ -782,38 +1010,32 @@ export async function uploadStudentMarksController(req, res) {
       isEnrolled,
       isRegistered,
     } = req.body;
-    if (!rollNo) {
+
+    if (!rollNo || !classId) {
       return res.json({
         success: false,
-        message: "rollNo is required",
+        message: "rollNo and classId are required",
       });
     }
 
-    const student = await Students.findOne({ rollNo: rollNo }); // ← use rollNo from body
+    // ✅ FIX: FIND USING rollNo + classId (NOT JUST rollNo)
+    const student = await Students.findOne({ rollNo, classId });
 
     if (!student) {
       return res.json({
         success: false,
-        message: "Student not found",
-      });
-    }
-    // const student = await Students.findOne({ rollNo: req.params.rollNo });
-
-    if (!student) {
-      return res.json({
-        success: false,
-        message: "Student not found",
+        message: "Student not found for this subject",
       });
     }
 
+    // ✅ FIX: LOCK CHECK PER SUBJECT (already correct field, just wrong query before)
     if (student.isLocked) {
       return res.json({
         success: false,
-        message: "Marks are locked",
+        message: "Marks are locked for this subject",
       });
     }
 
-    // ✅ ALWAYS KEEP SESSION SAFE (important for your system)
     if (!student.session) {
       return res.json({
         success: false,
@@ -822,14 +1044,14 @@ export async function uploadStudentMarksController(req, res) {
     }
 
     // -------------------------
-    // SAFE TYPE CONVERSION
+    // TYPE SAFE
     // -------------------------
     const internal25 = Number(nptelInternal) || 0;
     const external75 = Number(nptelExternal) || 0;
     const manualMarks = Number(collegeExternalManual) || 0;
 
     // -------------------------
-    // SAVE BASIC DATA (SAFE UPDATE)
+    // BASIC FLAGS
     // -------------------------
     if (isEnrolled !== undefined) student.isEnrolled = isEnrolled;
     if (isRegistered !== undefined) student.isRegistered = isRegistered;
@@ -841,115 +1063,68 @@ export async function uploadStudentMarksController(req, res) {
     student.collegeExternalAbsent = Boolean(collegeExternalAbsent);
 
     // -------------------------
-    // 1️⃣ INTERNAL CONVERSION (25 → 40)
+    // RAW SAVE
+    // -------------------------
+    student.nptelInternalRaw = internal25;
+    student.nptelExternalRaw = external75;
+    student.collegeExternalRaw = manualMarks;
+
+    // -------------------------
+    // 1️⃣ INTERNAL (25 → 40)
     // -------------------------
     const internal40 = (internal25 / 25) * 40;
 
     // -------------------------
-    // 2️⃣ EXTERNAL LOGIC (75 → 60)
+    // 2️⃣ EXTERNAL (75 → 60)
     // -------------------------
-    // let external60 = 0;
-    // -------------------------
-    // ============================
-// 2️⃣ EXTERNAL LOGIC (75 → 60)  - FIXED & IMPROVED
-// ============================
-let external60 = 0;
+    let external60 = 0;
 
-if (student.collegeExternalAbsent) {
-  external60 = 0;
-} 
-// 🔥 PRIORITY 1: Use manual college marks if faculty entered anything
-else if (collegeExternalManual !== undefined && 
-         collegeExternalManual !== null && 
-         collegeExternalManual !== "" && 
-         manualMarks > 0) {
-  
-  external60 = manualMarks;                    // ← Use raw college marks
-} 
-// Priority 2: NPTEL is absent → use manual or 0
-else if (student.nptelExternalAbsent) {
-  external60 = manualMarks || 0;
-} 
-// Priority 3: Not enrolled or not registered → use manual
-else if (!student.isEnrolled || !student.isRegistered) {
-  external60 = manualMarks || 0;
-} 
-// Priority 4: Fallback to NPTEL conversion ONLY if no manual marks provided
-else {
-  external60 = (external75 / 75) * 60;
-}
+    if (student.collegeExternalAbsent) {
+      external60 = 0;
+    } 
+    else if (manualMarks > 0) {
+      external60 = manualMarks;
+    } 
+    else if (student.nptelExternalAbsent) {
+      external60 = 0;
+    } 
+    else if (!student.isEnrolled || !student.isRegistered) {
+      external60 = manualMarks || 0;
+    } 
+    else {
+      external60 = (external75 / 75) * 60;
+    }
 
-// Optional strong override: If NPTEL failed but manual marks entered → always allow override
-if (external75 < 30 && manualMarks > 0) {
-  external60 = manualMarks;
-}
-    // if (student.collegeExternalAbsent) {
-    //   external60 = 0;
-    // } else if (!student.isEnrolled) {
-    //   external60 = manualMarks;
-    // } else if (student.isEnrolled && !student.isRegistered) {
-    //   external60 = manualMarks;
-    // } else {
-    //   if (student.nptelExternalAbsent) {
-    //     external60 = manualMarks;
-    //   } else {
-    //     external60 = (external75 / 75) * 60;
-
-    // NPTEL fail → allow override
-    //   if (external75 < 30 && collegeExternalManual !== undefined) {
-    //     external60 = manualMarks;
-    //   }
-    // }
-    // }
+    // fail override
+    if (external75 < 30 && manualMarks > 0) {
+      external60 = manualMarks;
+    }
 
     // -------------------------
-    // 3️⃣ REDISTRIBUTION (40-60 split)
+    // 3️⃣ REDISTRIBUTION
     // -------------------------
-    // let collegeInternal = 0;
-    // let collegeExternal = 0;
+    let collegeInternal = 0;
+    let collegeExternal = 0;
 
-    // if (student.collegeExternalAbsent) {
-    //   collegeInternal = internal40 * 0.4;
-    //   collegeExternal = 0;
-    // } else {
-    //   const tempTotal = internal40 + external60;
+    if (student.collegeExternalAbsent) {
+      collegeInternal = internal40 * 0.4;
+      collegeExternal = 0;
+    } else {
+      const totalTemp = internal40 + external60;
 
-    //   if (tempTotal === 0) {
-    //     collegeInternal = 0;
-    //     collegeExternal = 0;
-    //   } else {
-    //     collegeInternal = tempTotal * 0.4;
-    //     collegeExternal = tempTotal * 0.6;
-    //   }
-    // }
-// 3️⃣ REDISTRIBUTION
-let collegeInternal = 0;
-let collegeExternal = 0;
-
-if (student.collegeExternalAbsent) {
-  collegeInternal = internal40 * 0.4;
-  collegeExternal = 0;
-} else {
-  const tempTotal = internal40 + external60;
-
-  if (tempTotal === 0) {
-    collegeInternal = 0;
-    collegeExternal = 0;
-  } else {
-    collegeInternal = Number((tempTotal * 0.4).toFixed(2));
-    collegeExternal = Number((tempTotal * 0.6).toFixed(2));
-  }
-}
-    // -------------------------
-    // 4️⃣ ROUNDING
-    // -------------------------
-    collegeInternal = Number(collegeInternal.toFixed(2));
-    collegeExternal = Number(collegeExternal.toFixed(2));
+      if (totalTemp === 0) {
+        collegeInternal = 0;
+        collegeExternal = 0;
+      } else {
+        collegeInternal = Number((totalTemp * 0.4).toFixed(2));
+        collegeExternal = Number((totalTemp * 0.6).toFixed(2));
+      }
+    }
 
     const total = Number((collegeInternal + collegeExternal).toFixed(2));
 
     // -------------------------
-    // 5️⃣ CERTIFICATION
+    // 4️⃣ CERTIFICATION
     // -------------------------
     const isCertified =
       student.isEnrolled &&
@@ -959,7 +1134,7 @@ if (student.collegeExternalAbsent) {
       external75 >= 30;
 
     // -------------------------
-    // 6️⃣ RESULT STATUS
+    // 5️⃣ RESULT
     // -------------------------
     let resultStatus = "FAIL";
 
@@ -970,7 +1145,7 @@ if (student.collegeExternalAbsent) {
     }
 
     // -------------------------
-    // SAVE FINAL
+    // FINAL SAVE
     // -------------------------
     student.collegeInternal = collegeInternal;
     student.collegeExternal = collegeExternal;
@@ -979,8 +1154,7 @@ if (student.collegeExternalAbsent) {
     student.resultStatus = resultStatus;
     student.isCertified = isCertified;
     student.marksEntered = true;
-student.collegeExternalRaw = manualMarks;     // save what faculty actually entered
-student.nptelExternalRaw = external75;        // optional
+
     await student.save();
 
     return res.json({
@@ -988,6 +1162,7 @@ student.nptelExternalRaw = external75;        // optional
       message: "Marks uploaded successfully",
       data: student,
     });
+
   } catch (err) {
     console.error("Marks Upload Error:", err);
 
@@ -997,7 +1172,6 @@ student.nptelExternalRaw = external75;        // optional
     });
   }
 }
-
 export async function updateStudentStatus(req, res) {
   try {
     const { rollNo } = req.params;
@@ -1115,39 +1289,63 @@ export async function lockEntireClass(req, res) {
     });
   }
 }
-export async function lockStudentMarks(req, res) {
+// export async function lockStudentMarks(req, res) {
+//   try {
+//     const { rollNo } = req.params;
+//     const { classId, session } = req.body;
+
+//     const student = await Students.findOne({
+//       rollNo,
+//       classId,
+//       session, // ✅ IMPORTANT
+//     });
+
+//     if (!student) {
+//       return res.json({
+//         success: false,
+//         message: "Student not found",
+//       });
+//     }
+
+//     student.isLocked = true;
+//     await student.save();
+
+//     res.json({
+//       success: true,
+//       message: "Marks locked successfully",
+//     });
+//   } catch (err) {
+//     res.status(500).json({
+//       success: false,
+//       message: err.message,
+//     });
+//   }
+// }
+export const lockStudentMarks = async (req, res) => {
   try {
     const { rollNo } = req.params;
-    const { classId, session } = req.body;
+    const { classId } = req.body;
 
-    const student = await Students.findOne({
-      rollNo,
-      classId,
-      session, // ✅ IMPORTANT
-    });
+    const student = await Students.findOne({ rollNo, classId });
 
     if (!student) {
-      return res.json({
-        success: false,
-        message: "Student not found",
-      });
+      return res.json({ success: false, message: "Student not found" });
     }
 
     student.isLocked = true;
+
     await student.save();
 
-    res.json({
+    return res.json({
       success: true,
       message: "Marks locked successfully",
     });
-  } catch (err) {
-    res.status(500).json({
-      success: false,
-      message: err.message,
-    });
-  }
-}
 
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
 
 
 
